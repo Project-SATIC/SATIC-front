@@ -23,6 +23,9 @@
             professor: "todos",
             filtrosAbertos: false,
             painelPendentesRecolhido: false,
+            sabadoRecolhido: true,
+            expandirTodas: false,
+            turmasExpandidas: {},
             turmaSelecionadaId: null,
             modoEdicaoDrawer: false,
             turmaEmMovimentoId: null
@@ -50,14 +53,16 @@
             ambiente: "todos",
             filtrosAbertos: false,
             turmaSelecionadaId: null,
-            modoEdicao: false
+            modoEdicao: false,
+            criandoNovo: false
         },
 
         professores: {
             busca: "",
             status: "todos",
             professorSelecionadoId: null,
-            slotSelecionado: null
+            slotSelecionado: null,
+            criandoNovo: false
         }
     };
 
@@ -69,6 +74,18 @@
 
     function cursosDe(t) {
         return String(t.curso || "").split(",").map((c) => c.trim()).filter(Boolean);
+    }
+
+    function renderizarBadgesCurso(cursoStr, periodoStr, incluirPeriodo = false) {
+        const lista = String(cursoStr || "").split(",").map((c) => c.trim().toUpperCase()).filter(Boolean);
+        const pills = lista.map((c) => {
+            const cls = c === "CC" ? "is-cc" : c === "EC" ? "is-ec" : c === "IA" ? "is-ia" : "";
+            return `<span class="course-badge ${cls}" title="Curso: ${escapar(c)}">${escapar(c)}</span>`;
+        });
+        if (incluirPeriodo && periodoStr && periodoStr !== "—") {
+            pills.push(`<span class="course-badge is-periodo" title="Período: ${escapar(periodoStr)}">${escapar(periodoStr)}</span>`);
+        }
+        return `<span class="course-badges-group">${pills.join("")}</span>`;
     }
 
     /** Docentes da turma: "Ranilson Paiva" ou "Willy Tiengo +3" (co-docência). */
@@ -589,7 +606,7 @@
                                 <span>${t.codigo}</span>
                                 ${tagAmbiente}
                             </span>
-                            <span>${escapar(t.curso)}</span>
+                            ${renderizarBadgesCurso(t.curso, t.periodo, true)}
                         </div>
                         <div class="unallocated-name">${escapar(t.disciplina)}</div>
                         <div class="unallocated-meta"><span class="mono-num">${t.alunos}</span> alunos${reqTexto} · ${escapar(rotuloDocentes(t))}</div>
@@ -625,6 +642,15 @@
 
         if (scheduleGridEl) {
             scheduleGridEl.classList.toggle("is-moving-mode", Boolean(turmaMovimento));
+            scheduleGridEl.classList.toggle("is-sab-collapsed", Boolean(appState.matriz.sabadoRecolhido && !turmaMovimento));
+        }
+        const sabIconEl = document.getElementById("sab-toggle-icon");
+        if (sabIconEl) {
+            sabIconEl.textContent = appState.matriz.sabadoRecolhido && !turmaMovimento ? "▸" : "◂";
+        }
+        const btnExpandAll = document.getElementById("matrix-toggle-expand-all");
+        if (btnExpandAll) {
+            btnExpandAll.querySelector("span").textContent = appState.matriz.expandirTodas ? "Retrair turmas" : "Expandir turmas";
         }
 
         const slotsVisiveis = SLOTS_INSTITUCIONAIS.filter(
@@ -648,6 +674,19 @@
                 const turmasCelula = appState.dados.turmas.filter(
                     (t) => t.sala && ocupa(t, dia.id, slot.id) && passaFiltrosMatriz(t)
                 );
+
+                if (dia.id === "SAB" && appState.matriz.sabadoRecolhido && !turmaMovimento) {
+                    const qtdSab = turmasCelula.length;
+                    return `
+                    <td
+                        data-cell-dia="SAB"
+                        data-cell-slot="${slot.id}"
+                        data-toggle-sabado="true"
+                        title="${qtdSab ? `${qtdSab} aula(s) no sábado · Clique para expandir Sábado` : "Clique para expandir coluna de Sábado"}"
+                    >
+                        <div class="sab-collapsed-pill ${qtdSab ? "has-classes" : ""}">${qtdSab ? qtdSab : "·"}</div>
+                    </td>`;
+                }
 
                 let classeDrop = "";
                 let hintHtml = "";
@@ -675,6 +714,7 @@
                         const diag = inspecionarTurma(appState.dados, t);
                         const temConflito = diag.problemas.length > 0;
                         const isSelected = appState.matriz.turmaSelecionadaId === t.id;
+                        const isExpanded = Boolean(appState.matriz.expandirTodas || appState.matriz.turmasExpandidas?.[t.id]);
                         const isMovingCard = Boolean(turmaMovimento && turmaMovimento.id === t.id);
                         const conflitoInfo = temConflito ? obterRotuloConflito(t, diag) : null;
                         const inicioBloco = blocoDoDia(t, dia.id)[0] === `${dia.id}-${slot.id}`;
@@ -683,21 +723,25 @@
                         return `
                         <button
                             type="button"
-                            class="event-block ${temConflito ? "has-conflict" : ""} ${isSelected ? "is-selected" : ""} ${isMovingCard ? "is-moving" : ""} ${inicioBloco ? "" : "is-continuation"} ${noRascunho ? "is-draft" : ""}"
+                            class="event-block ${temConflito ? "has-conflict" : ""} ${isSelected ? "is-selected" : ""} ${isExpanded ? "is-expanded" : ""} ${isMovingCard ? "is-moving" : ""} ${inicioBloco ? "" : "is-continuation"} ${noRascunho ? "is-draft" : ""}"
                             draggable="true"
                             data-event-turma="${t.id}"
                             data-event-dia="${dia.id}"
-                            title="${escapar(`${t.codigo} · ${rotuloHorario(t)}${inicioBloco ? "" : " (continuação do bloco)"}`)}"
+                            aria-expanded="${String(isExpanded)}"
+                            title="${escapar(`${t.codigo} · ${t.disciplina} · ${nomeEspaco(t.sala)} (${isExpanded ? "clique para retrair" : "clique para expandir"})`)}"
                         >
                             <div class="event-top-row">
                                 <span class="event-code">${t.codigo}</span>
-                                ${
-                                    temConflito
-                                        ? `<span class="event-conflict-badge" title="${escapar(conflitoInfo.resumoTooltip)}">${conflitoInfo.curtoHtml}</span>`
-                                        : t.ambienteExigido === "Laboratório"
-                                        ? `<span class="event-tag-lab">LAB</span>`
-                                        : ""
-                                }
+                                <span class="course-badges-group">
+                                    ${renderizarBadgesCurso(t.curso, t.periodo, false)}
+                                    ${
+                                        temConflito
+                                            ? `<span class="event-conflict-badge" title="${escapar(conflitoInfo.resumoTooltip)}">${conflitoInfo.curtoHtml}</span>`
+                                            : t.ambienteExigido === "Laboratório"
+                                            ? `<span class="event-tag-lab">LAB</span>`
+                                            : ""
+                                    }
+                                </span>
                             </div>
                             <div class="event-title">${escapar(t.disciplina)}</div>
                             <div class="event-sub">${escapar(nomeEspaco(t.sala))} · ${escapar(rotuloDocentes(t))}</div>
@@ -720,11 +764,16 @@
                 </td>`;
             }).join("");
 
+            const partesHora = String(slot.horario || "").split(/[–-]/).map((s) => s.trim()).filter(Boolean);
+            const horarioDuasLinhas = partesHora.length === 2
+                ? `<span>${escapar(partesHora[0])}</span><span>${escapar(partesHora[1])}</span>`
+                : `<span>${escapar(slot.horario)}</span>`;
+
             return `
             <tr>
                 <th scope="row" class="slot-header-cell">
                     <span class="slot-id">${slot.id}</span>
-                    <span class="slot-hours">${slot.horario}</span>
+                    <span class="slot-hours">${horarioDuasLinhas}</span>
                 </th>
                 ${celulasDias}
             </tr>`;
@@ -846,6 +895,9 @@
         body.innerHTML = `
             <div class="detail-section">
                 <div class="detail-grid">
+                    <span class="detail-label">Curso / Período</span>
+                    <span class="detail-value">${renderizarBadgesCurso(turma.curso, turma.periodo, true)}</span>
+
                     <span class="detail-label">Professor</span>
                     <span class="detail-value">${escapar((turma.professores || []).join(", ") || "Sem docente")}</span>
 
@@ -1390,19 +1442,14 @@
                     statusHtml = `<span class="event-conflict-badge" title="${escapar(info.resumoTooltip)}">${info.curtoHtml}</span> <span class="cell-muted">${escapar(nomeEspaco(t.sala))}</span>`;
                 }
 
-                const ambienteHtml =
-                    t.ambienteExigido === "Laboratório"
-                        ? `<span class="event-tag-lab">LAB</span>`
-                        : t.ambienteExigido === "Auditório"
-                        ? `<span class="unallocated-tag">AUD</span>`
-                        : `<span class="cell-muted">${escapar(t.ambienteExigido)}</span>`;
+                const ambienteHtml = `<span class="cell-muted">${escapar(t.ambienteExigido)}</span>`;
 
                 return `
                 <tr tabindex="0" aria-selected="${isSelected}" class="is-interactive ${isSelected ? "is-selected" : ""}" data-row-turma="${escapar(t.id)}">
                     <td class="cell-mono">${escapar(t.codigo)}</td>
                     <td class="cell-primary">${escapar(t.disciplina)}</td>
                     <td class="mono-num">${escapar(t.turma)}</td>
-                    <td class="cell-muted">${escapar(t.curso)}</td>
+                    <td>${renderizarBadgesCurso(t.curso, t.periodo, true)}</td>
                     <td>${escapar(rotuloDocentes(t))}</td>
                     <td class="mono-num">${t.alunos}</td>
                     <td>${ambienteHtml}</td>
@@ -1416,6 +1463,86 @@
         renderizarDrawerTurma();
     }
 
+    function montarFormularioTurma(turma, ehNova = false) {
+        const cursosAtuais = new Set(cursosDe(turma));
+        if (cursosAtuais.size === 0) cursosAtuais.add("CC");
+        const periodosOpcoes = ["1º", "2º", "3º", "4º", "5º", "6º", "7º", "8º", "Eletiva"];
+        const periodoAtual = turma.periodo && turma.periodo !== "—" ? turma.periodo : "Eletiva";
+        const profOptions = [
+            `<option value="">— Selecione um docente —</option>`,
+            ...appState.dados.professores.map(
+                (p) => `<option value="${escapar(p.id)}" ${turma.professor === p.id ? "selected" : ""}>${escapar(p.nome)}</option>`
+            ),
+        ].join("");
+
+        return `
+            <form id="form-turma" class="form-stack">
+                ${
+                    ehNova
+                        ? `
+                    <div class="form-group">
+                        <label class="form-label" for="inp-turma-codigo">Código da disciplina</label>
+                        <input type="text" id="inp-turma-codigo" class="control-input mono-num" value="${escapar(turma.codigo || "")}" placeholder="Ex.: COMP399 ou ECOM041" required>
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label" for="inp-turma-codturma">Turma</label>
+                        <input type="text" id="inp-turma-codturma" class="control-input mono-num" value="${escapar(turma.turma || "01")}" placeholder="Ex.: 01" required>
+                    </div>`
+                        : ""
+                }
+                <div class="form-group">
+                    <label class="form-label" for="inp-turma-disc">Disciplina</label>
+                    <input type="text" id="inp-turma-disc" class="control-input" value="${escapar(turma.disciplina || "")}" placeholder="Ex.: Sistemas Distribuídos" required>
+                </div>
+                <div class="form-group">
+                    <span class="form-label">Curso(s) atendido(s) (pode marcar mais de um)</span>
+                    <div class="course-checkbox-row">
+                        <label class="radio-option"><input type="checkbox" name="inp-turma-cursos" value="CC" ${cursosAtuais.has("CC") ? "checked" : ""}><span class="course-badge is-cc">CC</span></label>
+                        <label class="radio-option"><input type="checkbox" name="inp-turma-cursos" value="EC" ${cursosAtuais.has("EC") ? "checked" : ""}><span class="course-badge is-ec">EC</span></label>
+                        <label class="radio-option"><input type="checkbox" name="inp-turma-cursos" value="IA" ${cursosAtuais.has("IA") ? "checked" : ""}><span class="course-badge is-ia">IA</span></label>
+                    </div>
+                </div>
+                <div class="form-group">
+                    <label class="form-label" for="inp-turma-periodo">Período curricular</label>
+                    <select id="inp-turma-periodo" class="control-select">
+                        ${periodosOpcoes.map((per) => `<option value="${per}" ${periodoAtual === per ? "selected" : ""}>${per === "Eletiva" ? "Eletiva" : `${per} Período`}</option>`).join("")}
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label class="form-label" for="inp-turma-prof">Professor responsável</label>
+                    <select id="inp-turma-prof" class="control-select">${profOptions}</select>
+                </div>
+                <div class="form-group">
+                    <label class="form-label" for="inp-turma-alunos">Quantidade de estudantes</label>
+                    <input type="number" id="inp-turma-alunos" class="control-input" value="${turma.alunos || 40}" min="1" max="200">
+                </div>
+                ${
+                    ehNova
+                        ? `
+                    <div class="form-group">
+                        <label class="form-label" for="inp-turma-horario">Horário SIGAA (opcional)</label>
+                        <input type="text" id="inp-turma-horario" class="control-input mono-num" value="${escapar(turma.horario || "")}" placeholder="Ex.: 35M34 ou 24T12">
+                    </div>`
+                        : ""
+                }
+                <div class="form-group">
+                    <label class="form-label" for="inp-turma-amb">Ambiente exigido</label>
+                    <select id="inp-turma-amb" class="control-select">
+                        <option value="Laboratório" ${turma.ambienteExigido === "Laboratório" ? "selected" : ""}>Laboratório</option>
+                        <option value="Sala" ${turma.ambienteExigido !== "Laboratório" && turma.ambienteExigido !== "Auditório" ? "selected" : ""}>Sala</option>
+                        <option value="Auditório" ${turma.ambienteExigido === "Auditório" ? "selected" : ""}>Auditório</option>
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label class="radio-option">
+                        <input type="checkbox" id="inp-turma-formato" ${turma.permitirMudarFormato ? "checked" : ""}>
+                        <span>Permitir que o motor mude o formato dos blocos (ex.: 2+2 → 4 num dia)</span>
+                    </label>
+                </div>
+            </form>
+        `;
+    }
+
     function renderizarDrawerTurma() {
         const drawer = document.getElementById("drawer-turmas");
         const titleEl = document.getElementById("drawer-turmas-title");
@@ -1424,6 +1551,29 @@
         const footer = document.getElementById("drawer-turmas-footer");
 
         if (!drawer || !body) return;
+
+        if (appState.turmas.criandoNovo) {
+            drawer.classList.add("is-open");
+            titleEl.textContent = "Nova turma";
+            subEl.textContent = `Oferta ${appState.dados.semestre || "2026.2"}`;
+            body.innerHTML = montarFormularioTurma({
+                codigo: "",
+                disciplina: "",
+                turma: "01",
+                curso: "CC",
+                periodo: "1º",
+                professor: appState.dados.professores[0]?.id || "",
+                alunos: 40,
+                ambienteExigido: "Sala",
+                horario: "",
+                permitirMudarFormato: false,
+            }, true);
+            footer.innerHTML = `
+                <button type="button" class="btn btn-ghost" data-turma-drawer="cancel">Cancelar</button>
+                <button type="button" class="btn btn-primary" data-turma-drawer="save">Criar turma</button>
+            `;
+            return;
+        }
 
         const turma = appState.dados.turmas.find((t) => t.id === appState.turmas.turmaSelecionadaId);
         if (!turma) {
@@ -1436,41 +1586,7 @@
         subEl.textContent = `${turma.codigo} · Turma ${turma.turma}`;
 
         if (appState.turmas.modoEdicao) {
-            const profOptions = appState.dados.professores
-                .map((p) => `<option value="${escapar(p.id)}" ${turma.professor === p.id ? "selected" : ""}>${escapar(p.nome)}</option>`)
-                .join("");
-
-            body.innerHTML = `
-                <form id="form-turma" class="form-stack">
-                    <div class="form-group">
-                        <label class="form-label" for="inp-turma-disc">Disciplina</label>
-                        <input type="text" id="inp-turma-disc" class="control-input" value="${escapar(turma.disciplina)}" required>
-                    </div>
-                    <div class="form-group">
-                        <label class="form-label" for="inp-turma-prof">Professor responsável</label>
-                        <select id="inp-turma-prof" class="control-select">${profOptions}</select>
-                    </div>
-                    <div class="form-group">
-                        <label class="form-label" for="inp-turma-alunos">Quantidade de estudantes</label>
-                        <input type="number" id="inp-turma-alunos" class="control-input" value="${turma.alunos}" min="1" max="200">
-                    </div>
-                    <div class="form-group">
-                        <label class="form-label" for="inp-turma-amb">Ambiente exigido</label>
-                        <select id="inp-turma-amb" class="control-select">
-                            <option value="Laboratório" ${turma.ambienteExigido === "Laboratório" ? "selected" : ""}>Laboratório</option>
-                            <option value="Sala" ${turma.ambienteExigido === "Sala" ? "selected" : ""}>Sala</option>
-                            <option value="Auditório" ${turma.ambienteExigido === "Auditório" ? "selected" : ""}>Auditório</option>
-                        </select>
-                    </div>
-                    <div class="form-group">
-                        <label class="radio-option">
-                            <input type="checkbox" id="inp-turma-formato" ${turma.permitirMudarFormato ? "checked" : ""}>
-                            <span>Permitir que o motor mude o formato dos blocos (ex.: 2+2 → 4 num dia)</span>
-                        </label>
-                    </div>
-                </form>
-            `;
-
+            body.innerHTML = montarFormularioTurma(turma, false);
             footer.innerHTML = `
                 <button type="button" class="btn btn-ghost" data-turma-drawer="cancel">Cancelar</button>
                 <button type="button" class="btn btn-primary" data-turma-drawer="save">Salvar</button>
@@ -1486,8 +1602,8 @@
                 <div class="detail-grid">
                     <span class="detail-label">Código</span>
                     <span class="detail-value cell-mono">${escapar(turma.codigo)}</span>
-                    <span class="detail-label">Curso</span>
-                    <span class="detail-value">${escapar(turma.curso)}</span>
+                    <span class="detail-label">Curso / Período</span>
+                    <span class="detail-value">${renderizarBadgesCurso(turma.curso, turma.periodo, true)}</span>
                     <span class="detail-label">Professor</span>
                     <span class="detail-value">${escapar((turma.professores || []).join(", ") || "Sem docente")}</span>
                     <span class="detail-label">Estudantes</span>
@@ -1531,7 +1647,10 @@
             <button type="button" class="btn btn-secondary" data-turma-drawer="open-in-matrix">
                 ${diag.alocada ? "Inspecionar na grade" : "Alocar na grade"}
             </button>
-            <button type="button" class="btn btn-primary" data-turma-drawer="edit">Editar turma</button>
+            <div class="flex-row-gap-sm">
+                ${turma.status !== "EXTERNA_FIXA" ? `<button type="button" class="btn btn-danger" data-turma-drawer="delete">Excluir</button>` : ""}
+                <button type="button" class="btn btn-primary" data-turma-drawer="edit">Editar turma</button>
+            </div>
         `;
     }
 
@@ -1620,9 +1739,48 @@
         const titleEl = document.getElementById("drawer-professores-title");
         const subEl = document.getElementById("drawer-professores-subtitle");
         const body = document.getElementById("drawer-professores-body");
+        const footer = document.getElementById("drawer-professores-footer");
 
         if (!drawer || !body) return;
 
+        if (appState.professores.criandoNovo) {
+            drawer.classList.add("is-open");
+            titleEl.textContent = "Novo docente";
+            subEl.textContent = "Cadastro no banco de dados";
+            body.innerHTML = `
+                <form id="form-professor" class="form-stack">
+                    <div class="form-group">
+                        <label class="form-label" for="inp-prof-nome">Nome completo</label>
+                        <input type="text" id="inp-prof-nome" class="control-input" placeholder="Ex.: Maria Cristina Tenório" required>
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label" for="inp-prof-siape">Matrícula SIAPE</label>
+                        <input type="text" id="inp-prof-siape" class="control-input mono-num" placeholder="Ex.: 2026101" required>
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label" for="inp-prof-regime">Regime de trabalho</label>
+                        <select id="inp-prof-regime" class="control-select">
+                            <option value="DE">Dedicação Exclusiva (DE)</option>
+                            <option value="40h">40h Semanais</option>
+                            <option value="20h">20h Semanais</option>
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label" for="inp-prof-carga">Carga máxima semanal (aulas de 50 min)</label>
+                        <input type="number" id="inp-prof-carga" class="control-input" value="16" min="1" max="40">
+                    </div>
+                </form>
+            `;
+            if (footer) {
+                footer.innerHTML = `
+                    <button type="button" class="btn btn-ghost" data-prof-drawer="cancel">Cancelar</button>
+                    <button type="button" class="btn btn-primary" data-prof-drawer="save">Criar docente</button>
+                `;
+            }
+            return;
+        }
+
+        if (footer) footer.innerHTML = "";
         const prof = appState.dados.professores.find((p) => p.id === appState.professores.professorSelecionadoId);
         if (!prof) {
             drawer.classList.remove("is-open");
@@ -2063,6 +2221,21 @@
                 return;
             }
 
+            if (e.target.closest("[data-toggle-sabado]")) {
+                appState.matriz.sabadoRecolhido = !appState.matriz.sabadoRecolhido;
+                renderizarMatriz();
+                return;
+            }
+
+            if (e.target.closest("[data-toggle-expand-all]")) {
+                appState.matriz.expandirTodas = !appState.matriz.expandirTodas;
+                if (!appState.matriz.expandirTodas) {
+                    appState.matriz.turmasExpandidas = {};
+                }
+                renderizarMatriz();
+                return;
+            }
+
             if (e.target.closest("[data-toggle-unallocated]")) {
                 appState.matriz.painelPendentesRecolhido = !appState.matriz.painelPendentesRecolhido;
                 renderizarMatriz();
@@ -2105,10 +2278,20 @@
             if (eventBlock) {
                 const id = eventBlock.getAttribute("data-event-turma");
                 appState.matriz.turmaEmMovimentoId = null;
-                appState.matriz.turmaSelecionadaId = id;
-                appState.matriz.diaSelecionado = eventBlock.getAttribute("data-event-dia");
                 appState.matriz.modoEdicaoDrawer = false;
                 appState.dados.movimento = null;
+                if (!appState.matriz.turmasExpandidas) appState.matriz.turmasExpandidas = {};
+
+                const jaExpandidaESelecionada = Boolean(appState.matriz.turmasExpandidas[id]) && appState.matriz.turmaSelecionadaId === id;
+                if (jaExpandidaESelecionada) {
+                    delete appState.matriz.turmasExpandidas[id];
+                    appState.matriz.turmaSelecionadaId = null;
+                    appState.matriz.diaSelecionado = null;
+                } else {
+                    appState.matriz.turmasExpandidas[id] = true;
+                    appState.matriz.turmaSelecionadaId = id;
+                    appState.matriz.diaSelecionado = eventBlock.getAttribute("data-event-dia");
+                }
                 renderizarMatriz();
                 return;
             }
@@ -2336,6 +2519,7 @@
             if (rowTurma) {
                 appState.turmas.turmaSelecionadaId = rowTurma.getAttribute("data-row-turma");
                 appState.turmas.modoEdicao = false;
+                appState.turmas.criandoNovo = false;
                 renderizarTurmas();
                 return;
             }
@@ -2346,28 +2530,94 @@
                 const turma = appState.dados.turmas.find((t) => t.id === appState.turmas.turmaSelecionadaId);
                 if (act === "close") {
                     appState.turmas.turmaSelecionadaId = null;
+                    appState.turmas.modoEdicao = false;
+                    appState.turmas.criandoNovo = false;
+                    renderizarTurmas();
+                } else if (act === "new") {
+                    appState.turmas.turmaSelecionadaId = null;
+                    appState.turmas.criandoNovo = true;
+                    appState.turmas.modoEdicao = true;
                     renderizarTurmas();
                 } else if (act === "edit") {
                     appState.turmas.modoEdicao = true;
+                    appState.turmas.criandoNovo = false;
                     renderizarDrawerTurma();
                 } else if (act === "cancel") {
                     appState.turmas.modoEdicao = false;
-                    renderizarDrawerTurma();
-                } else if (act === "save" && turma) {
-                    const disciplina = document.getElementById("inp-turma-disc").value.trim();
-                    const alunos = Number(document.getElementById("inp-turma-alunos").value);
+                    appState.turmas.criandoNovo = false;
+                    renderizarTurmas();
+                } else if (act === "delete" && turma) {
+                    if (!window.confirm(`Excluir a turma ${turma.codigo}-${turma.turma} (${turma.disciplina}) do banco de dados?`)) return;
+                    (async () => {
+                        try {
+                            await SATIC_DATA.removerTurma(appState.dados, turma);
+                            appState.turmas.turmaSelecionadaId = null;
+                            appState.turmas.modoEdicao = false;
+                            renderizarTudo();
+                            mostrarToast(`Turma ${turma.codigo}-${turma.turma} excluída do banco.`);
+                        } catch (err) {
+                            mostrarToast(`Erro ao excluir turma: ${err.message || "falha na API"}`);
+                        }
+                    })();
+                } else if (act === "save") {
+                    const disciplina = document.getElementById("inp-turma-disc")?.value.trim();
+                    const alunos = Number(document.getElementById("inp-turma-alunos")?.value);
+                    const cursosMarcados = [...document.querySelectorAll('input[name="inp-turma-cursos"]:checked')].map((el) => el.value);
+                    const cursoStr = cursosMarcados.join(", ");
+                    const periodoStr = document.getElementById("inp-turma-periodo")?.value || "Eletiva";
+                    const novoProf = document.getElementById("inp-turma-prof")?.value || "";
+                    const novoAmbiente = document.getElementById("inp-turma-amb")?.value || "Sala";
+                    const exigeLab = novoAmbiente === "Laboratório";
+                    const permitirMudarFormato = Boolean(document.getElementById("inp-turma-formato")?.checked);
+
                     if (!disciplina || !Number.isInteger(alunos) || alunos <= 0) {
-                        mostrarToast('Informe uma disciplina e uma quantidade positiva de estudantes.');
+                        mostrarToast("Informe uma disciplina e uma quantidade positiva de estudantes.");
                         return;
                     }
-                    const novoProf = document.getElementById("inp-turma-prof").value;
+                    if (!cursoStr) {
+                        mostrarToast("Selecione ao menos um curso atendido (CC, EC ou IA).");
+                        return;
+                    }
+
+                    if (appState.turmas.criandoNovo) {
+                        const codigo = document.getElementById("inp-turma-codigo")?.value.trim().toUpperCase();
+                        const codigoTurma = document.getElementById("inp-turma-codturma")?.value.trim() || "01";
+                        const horario = document.getElementById("inp-turma-horario")?.value.trim() || "";
+                        if (!codigo) {
+                            mostrarToast("Informe o código da disciplina (ex.: COMP399).");
+                            return;
+                        }
+                        (async () => {
+                            try {
+                                const criada = await SATIC_DATA.criarTurma(appState.dados, {
+                                    codigo,
+                                    disciplina,
+                                    codigoTurma,
+                                    curso: cursoStr,
+                                    periodo: periodoStr,
+                                    professoresIds: novoProf ? [novoProf] : [],
+                                    alunos,
+                                    exigeLaboratorio: exigeLab,
+                                    horario,
+                                    permitirMudarFormato,
+                                });
+                                appState.turmas.criandoNovo = false;
+                                appState.turmas.modoEdicao = false;
+                                appState.turmas.turmaSelecionadaId = criada.id;
+                                renderizarTudo();
+                                mostrarToast(`Turma ${criada.codigo}-${criada.turma} criada no banco de dados.`);
+                            } catch (err) {
+                                mostrarToast(`Erro ao criar turma: ${err.message || "falha na API"}`);
+                            }
+                        })();
+                        return;
+                    }
+
+                    if (!turma) return;
                     const profAntigo = turma.professor;
                     const novosProfs = novoProf
                         ? [novoProf, ...(turma.professores || []).filter((id) => id !== novoProf && id !== profAntigo)]
                         : [];
-                    const novoAmbiente = document.getElementById("inp-turma-amb").value;
-                    const exigeLab = novoAmbiente === "Laboratório";
-                    const permitirMudarFormato = Boolean(document.getElementById("inp-turma-formato")?.checked);
 
                     (async () => {
                         try {
@@ -2377,6 +2627,8 @@
                                     professoresIds: novosProfs,
                                     alunos,
                                     exigeLaboratorio: exigeLab,
+                                    curso: cursoStr,
+                                    periodo: periodoStr,
                                 });
                                 if (Boolean(turma.permitirMudarFormato) !== permitirMudarFormato) {
                                     await SATIC_DATA.salvarConfigMotorTurma(appState.dados, turma.apiId, permitirMudarFormato);
@@ -2385,6 +2637,8 @@
                                 turma.permitirMudarFormato = permitirMudarFormato;
                             }
                             turma.disciplina = disciplina;
+                            turma.curso = cursoStr;
+                            turma.periodo = periodoStr;
                             turma.professor = novoProf;
                             turma.professores = novosProfs;
                             turma.alunos = alunos;
@@ -2417,10 +2671,51 @@
                 return;
             }
 
+            const profDrawerBtn = e.target.closest("[data-prof-drawer]");
+            if (profDrawerBtn) {
+                const act = profDrawerBtn.getAttribute("data-prof-drawer");
+                if (act === "new") {
+                    appState.professores.professorSelecionadoId = null;
+                    appState.professores.slotSelecionado = null;
+                    appState.professores.criandoNovo = true;
+                    renderizarProfessores();
+                } else if (act === "cancel") {
+                    appState.professores.criandoNovo = false;
+                    renderizarProfessores();
+                } else if (act === "save") {
+                    const nome = document.getElementById("inp-prof-nome")?.value.trim();
+                    const siape = document.getElementById("inp-prof-siape")?.value.trim();
+                    const regime = document.getElementById("inp-prof-regime")?.value || "DE";
+                    const cargaMax = Number(document.getElementById("inp-prof-carga")?.value || 16);
+                    if (!nome || !siape) {
+                        mostrarToast("Informe o nome completo e a matrícula SIAPE do docente.");
+                        return;
+                    }
+                    (async () => {
+                        try {
+                            const novo = await SATIC_DATA.criarProfessor(appState.dados, {
+                                siape,
+                                nome,
+                                regime,
+                                cargaMax,
+                            });
+                            appState.professores.criandoNovo = false;
+                            appState.professores.professorSelecionadoId = novo.id;
+                            renderizarTudo();
+                            mostrarToast(`Docente ${novo.nome} cadastrado no banco de dados.`);
+                        } catch (err) {
+                            mostrarToast(`Erro ao cadastrar docente: ${err.message || "falha na API"}`);
+                        }
+                    })();
+                }
+                return;
+            }
+
             const rowProf = e.target.closest("[data-row-professor]");
             if (rowProf) {
                 appState.professores.professorSelecionadoId = rowProf.getAttribute("data-row-professor");
                 appState.professores.slotSelecionado = null;
+                appState.professores.criandoNovo = false;
                 renderizarProfessores();
                 return;
             }
@@ -2463,6 +2758,7 @@
             const closeProfDrawer = e.target.closest("[data-prof-drawer-close]");
             if (closeProfDrawer) {
                 appState.professores.professorSelecionadoId = null;
+                appState.professores.criandoNovo = false;
                 renderizarProfessores();
                 return;
             }
@@ -2677,9 +2973,12 @@
                 } else {
                     appState.matriz.turmaSelecionadaId = null;
                     appState.turmas.turmaSelecionadaId = null;
+                    appState.turmas.criandoNovo = false;
+                    appState.turmas.modoEdicao = false;
                     appState.espacos.espacoSelecionadoId = null;
                     appState.espacos.criandoNovo = false;
                     appState.professores.professorSelecionadoId = null;
+                    appState.professores.criandoNovo = false;
                     renderizarTudo();
                 }
             }

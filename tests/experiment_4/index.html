@@ -20,7 +20,6 @@
             <div class="app-topbar-left">
                 <div class="brand-lockup">
                     <span class="brand-wordmark">SATIC</span>
-                    <span class="brand-unit">IC · UFAL</span>
                 </div>
                 <span class="topbar-sep" aria-hidden="true"></span>
                 <button type="button" class="semester-chip" data-open-cmd="true" title="Semestre ativo · Abrir busca e comandos">
@@ -137,6 +136,14 @@
                                         <label class="form-label" for="matrix-filter-periodo">Período</label>
                                         <select id="matrix-filter-periodo" class="control-select">
                                             <option value="todos">Todos os períodos</option>
+                                            <option value="1º">1º Período</option>
+                                            <option value="2º">2º Período</option>
+                                            <option value="3º">3º Período</option>
+                                            <option value="4º">4º Período</option>
+                                            <option value="5º">5º Período</option>
+                                            <option value="6º">6º Período</option>
+                                            <option value="7º">7º Período</option>
+                                            <option value="8º">8º Período</option>
                                             <option value="Eletiva">Eletivas</option>
                                         </select>
                                     </div>
@@ -161,6 +168,9 @@
                         </div>
 
                         <div class="grade-toolbar-right">
+                            <button type="button" id="matrix-toggle-expand-all" class="filters-trigger-btn" data-toggle-expand-all="true" title="Expandir ou retrair todos os cards da grade">
+                                <span>Expandir turmas</span>
+                            </button>
                             <span id="matrix-summary-count" class="grade-summary-count"><span class="mono-num">15/18</span> alocadas</span>
                             <div id="matrix-moving-inline" class="grade-moving-inline" hidden>
                                 <span id="matrix-moving-text">Movendo turma</span>
@@ -199,7 +209,12 @@
                                         <th scope="col">QUA</th>
                                         <th scope="col">QUI</th>
                                         <th scope="col">SEX</th>
-                                        <th scope="col">SAB</th>
+                                        <th scope="col" id="th-col-sab" class="th-sab-col">
+                                            <button type="button" class="sab-toggle-btn" data-toggle-sabado="true" title="Expandir ou recolher coluna de Sábado">
+                                                <span>SAB</span>
+                                                <span id="sab-toggle-icon" aria-hidden="true">▸</span>
+                                            </button>
+                                        </th>
                                     </tr>
                                 </thead>
                                 <tbody id="matrix-schedule-tbody">
@@ -318,6 +333,14 @@
                                         <label class="form-label" for="turmas-filter-periodo">Período</label>
                                         <select id="turmas-filter-periodo" class="control-select">
                                             <option value="todos">Todos os períodos</option>
+                                            <option value="1º">1º Período</option>
+                                            <option value="2º">2º Período</option>
+                                            <option value="3º">3º Período</option>
+                                            <option value="4º">4º Período</option>
+                                            <option value="5º">5º Período</option>
+                                            <option value="6º">6º Período</option>
+                                            <option value="7º">7º Período</option>
+                                            <option value="8º">8º Período</option>
                                             <option value="Eletiva">Eletiva</option>
                                         </select>
                                     </div>
@@ -340,6 +363,7 @@
 
                         <div class="screen-toolbar-right">
                             <span class="grade-summary-count"><span id="turmas-total-count" class="mono-num">18</span> turmas</span>
+                            <button type="button" class="btn btn-primary" data-turma-drawer="new">Nova turma</button>
                         </div>
                     </div>
 
@@ -408,6 +432,7 @@
 
                         <div class="screen-toolbar-right">
                             <span id="professores-total-count" class="grade-summary-count"><span class="mono-num">8</span> docentes</span>
+                            <button type="button" class="btn btn-primary" data-prof-drawer="new">Novo docente</button>
                         </div>
                     </div>
                 </div>
@@ -444,6 +469,7 @@
                         <div id="drawer-professores-body" class="drawer-body">
                             <!-- Renderizado via js/app.js -->
                         </div>
+                        <div id="drawer-professores-footer" class="drawer-footer"></div>
                     </aside>
                 </div>
             </section>
