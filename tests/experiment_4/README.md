@@ -66,17 +66,16 @@ Os testes carregam `js/data.js` e `js/helpers.js` como o navegador faria e usam 
   - **ICS** com eventos semanais (`VTIMEZONE` `America/Maceio`, `UNTIL` em UTC) até o fim das aulas (defina início e fim em Configurações);
   - **PDF da grade oficial** pela impressão do navegador ("Salvar como PDF");
   - **Planilha SIAP (XLSX)** e **Grade por professor (PDF)** continuam pendentes / fora do escopo atual (a UI sinaliza como não implementadas).
-- **Cursos:** CC e EC (manhã e tarde) e IA (noite). Turmas conjuntas ("CC, EC") aparecem nos dois filtros. O filtro de período fica vazio, porque o back ainda não tem o período das disciplinas.
+- **Cursos e Períodos Curriculares:** CC e EC (manhã e tarde, `1º` ao `10º` período + `Eletiva`) e IA (noite). Turmas conjuntas (`CC, EC`) suportam períodos distintos por curso conforme os 3 PPCs oficiais do IC/UFAL (ex.: `2º CC / 1º EC` ou `Eletiva CC / 3º EC`) e aparecem nos respectivos filtros de curso e período.
 
-## Funções que ficam só no navegador
+## Persistência no PostgreSQL via API REST
 
-O back-end ainda não guarda estas informações. Elas funcionam na sessão, e as rotas estão reservadas como comentário nos routers do SATIC-back:
-- status "Manutenção" e cadastro ou edição de espaços (equipamentos, PCs);
-- disponibilidade "preferencial" e regime ou carga máxima dos docentes;
-- edição de turma e troca de docentes;
-- publicar a grade;
-- prioridades do gerador ("agrupar horários", "preferências"), que o motor ainda não usa;
-- as datas do semestre usadas no ICS, guardadas no `localStorage` deste navegador.
+Todas as operações de gestão do SATIC são persistidas no PostgreSQL pelo `SATIC-back` (com registro automático em `auditoria_log`):
+- status (`Disponível` / `Manutenção`), criação e edição de espaços físicos (capacidade, PCs, equipamentos, observação);
+- cadastro e edição de docentes (nome, regime `DE`/`40h`/`20h`, carga máxima semanal) e matriz de disponibilidade (`disponivel`, `preferencial`, `indisponivel`);
+- criação, edição (incluindo horário SIGAA, cursos ofertados, período por curso e vínculo de docentes) e exclusão de turmas;
+- geração automática da grade (com prioridades `janelas`, `preferencias` e `compactacao` no motor), confirmação em lote do rascunho, desalocação/zeramento da grade e publicação oficial do semestre.
+- Apenas preferências locais de exportação (como as datas de início e fim do semestre usadas no `.ics`) ficam salvas no `localStorage` do navegador.
 
 ## Módulos e funcionalidades pendentes
 

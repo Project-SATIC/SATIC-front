@@ -24,7 +24,7 @@
     border-bottom: 1px solid var(--border-default);
     padding: 0 var(--space-5);
     display: grid;
-    grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+    grid-template-columns: auto 1fr auto;
     align-items: center;
     gap: var(--space-4);
     flex-shrink: 0;
@@ -170,19 +170,28 @@
     display: inline-flex;
     align-items: center;
     justify-content: center;
+    width: 34px;
     height: 32px;
-    padding: 0 10px;
+    padding: 0;
     border-radius: var(--radius-sm);
     font-size: var(--text-sm);
     font-weight: 500;
     color: var(--text-secondary);
-    border: 1px solid transparent;
+    border: 1px solid var(--border-default);
+    background: var(--bg-surface);
     transition: background-color var(--transition-fast), color var(--transition-fast), border-color var(--transition-fast);
 }
 
 .topbar-more-btn:hover {
     background: var(--bg-subtle);
     color: var(--text-primary);
+    border-color: var(--border-strong);
+}
+
+.topbar-menu-icon {
+    width: 17px;
+    height: 17px;
+    flex-shrink: 0;
 }
 
 .dropdown-divider {
@@ -473,6 +482,47 @@
     white-space: nowrap;
 }
 
+.th-sort-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    font: inherit;
+    color: inherit;
+    background: transparent;
+    border: none;
+    padding: 2px 4px;
+    margin: -2px -4px;
+    border-radius: var(--radius-xs);
+    cursor: pointer;
+    user-select: none;
+    transition: color var(--transition-fast), background-color var(--transition-fast);
+}
+
+.th-sort-btn:hover {
+    color: var(--text-primary);
+    background: var(--bg-hover);
+}
+
+.th-sort-btn.is-active {
+    color: var(--brand-primary);
+}
+
+.th-sort-icon {
+    font-size: 9.5px;
+    line-height: 1;
+    opacity: 0.35;
+    transition: opacity var(--transition-fast), color var(--transition-fast);
+}
+
+.th-sort-btn:hover .th-sort-icon {
+    opacity: 0.75;
+}
+
+.th-sort-btn.is-active .th-sort-icon {
+    opacity: 1;
+    color: var(--brand-primary);
+}
+
 .data-table td {
     padding: 11px var(--space-4);
     border-bottom: 1px solid var(--border-subtle);
@@ -759,11 +809,11 @@
     color: var(--text-muted);
 }
 
-/* Toast Discreto Inferior */
+/* Toast Discreto Inferior (encostado na borda interna dos scrolls horizontal e vertical) */
 .status-toast {
     position: fixed;
-    bottom: var(--space-4);
-    right: var(--space-4);
+    bottom: 30px;
+    right: 30px;
     z-index: 300;
     background: var(--text-primary);
     color: var(--bg-surface);

@@ -678,6 +678,8 @@ function preservarLocais(antigo, novo) {
         if (a && a._editadaLocal) {
             Object.assign(t, {
                 disciplina: a.disciplina,
+                curso: a.curso,
+                periodo: a.periodo,
                 professor: a.professor,
                 professores: a.professores,
                 alunos: a.alunos,
@@ -811,12 +813,15 @@ async function criarProfessor(state, { siape, nome, regime, cargaMax }) {
 
 async function atualizarProfessor(siape, { nome, regime, cargaMax }) {
     const payload = {
-        ...(nome !== undefined ? { nome } : {}),
+        ...(nome !== undefined ? { nome: String(nome).trim().toUpperCase() } : {}),
         ...(regime !== undefined ? { regime } : {}),
-        ...(cargaMax !== undefined ? { cargaMax } : {}),
+        ...(cargaMax !== undefined ? { cargaMax: Number(cargaMax) } : {}),
     };
     const { corpo } = await requisitar("PUT", `/api/professores/${encodeURIComponent(siape)}`, payload);
-    return corpo;
+    return {
+        ...corpo,
+        nomeFormatado: corpo?.nome ? nomeProprio(corpo.nome) : undefined,
+    };
 }
 
 async function publicarGrade(state) {
@@ -912,7 +917,7 @@ async function removerTurma(state, turma) {
     if (state.original) delete state.original[turma.id];
 }
 
-async function atualizarTurma(state, turma, { disciplina, professoresIds, alunos, exigeLaboratorio, curso, periodo }) {
+async function atualizarTurma(state, turma, { disciplina, professoresIds, alunos, exigeLaboratorio, curso, periodo, horario }) {
     const siapes = (professoresIds || [])
         .map((id) => state.professores.find((p) => p.id === id)?.siape)
         .filter(Boolean);
@@ -923,6 +928,7 @@ async function atualizarTurma(state, turma, { disciplina, professoresIds, alunos
         professores: siapes,
         ...(curso ? { cursosOfertados: curso } : {}),
         ...(periodo ? { periodo } : {}),
+        ...(horario !== undefined ? { horarioSigaa: horario } : {}),
     });
 
     const mudouDisciplina = disciplina !== turma.disciplina || exigeLaboratorio !== turma.exigeLaboratorio;
