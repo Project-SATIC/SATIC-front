@@ -2,7 +2,7 @@
  * Testes do adaptador js/data.js contra as regras REAIS do servidor.
  *
  * Os módulos compartilhados (grade, validador, horario-sigaa) são importados direto do
- * repositório SATIC-back (o Node 22.18+ roda .ts nativamente), em vez de cópias. O caminho padrão
+ * repositório SATIC-back (o Node 22.14+ roda .ts nativamente), em vez de cópias. O caminho padrão
  * supõe os dois repositórios lado a lado; outro caminho: SATIC_BACK_TS=/caminho/para/SATIC-back/ts
  * Os dados são a oferta real 2026.2 alocada pelo motor de salas, no formato que a API devolve.
  */
@@ -13,7 +13,7 @@ const path = require('node:path');
 const vm = require('node:vm');
 const { pathToFileURL } = require('node:url');
 
-const BACK_TS = process.env.SATIC_BACK_TS || path.resolve(__dirname, '../../../../SATIC-back/ts');
+const BACK_TS = process.env.SATIC_BACK_TS || path.resolve(__dirname, '../../SATIC-back/ts');
 const temBack = fs.existsSync(path.join(BACK_TS, 'src/shared/validador.ts'));
 const imp = (rel) => import(pathToFileURL(path.join(BACK_TS, rel)).href);
 
