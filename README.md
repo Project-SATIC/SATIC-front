@@ -79,7 +79,7 @@ node --experimental-strip-types --test tests/data.test.cjs tests/app-helpers.tes
 
 ## Regras de Integração, Versionamento e Segurança
 
-* **Regras isomórficas do servidor:** o front-end carrega [`/shared/*.js`](../SATIC-back/docs/api-contratos-frontend.md) em tempo de execução e utiliza [`SATIC-back/docs/modelo-aulas-e-motor-de-sugestoes.md`](../SATIC-back/docs/modelo-aulas-e-motor-de-sugestoes.md) como referência única para formato de horários e restrições.
+* **Regras isomórficas do servidor:** o front-end carrega [`/shared/*.js`](https://github.com/Project-SATIC/SATIC-back/blob/dev/docs/api-contratos-frontend.md) em tempo de execução e utiliza [`SATIC-back/docs/modelo-aulas-e-motor-de-sugestoes.md`](https://github.com/Project-SATIC/SATIC-back/blob/dev/docs/modelo-aulas-e-motor-de-sugestoes.md) como referência única para formato de horários e restrições.
 * **Ciclo Rascunho e Publicação (`RASCUNHO` → `DEFINITIVA`):** mudanças na grade ficam isoladas em rascunho local até **Confirmar tudo**; gerações pelo motor preservam `EXTERNA_FIXA` e o status `RASCUNHO` até o congelamento oficial pelo botão **Publicar grade**.
 * **Política de versionamento (`experiments/`):** a versão corrente do sistema permanece sempre na raiz do repositório; novos diretórios `experiments/experiment_X` são criados apenas em mudanças major intencionais de versão.
 * **Proteção contra injeções (XSS / Formula Injection):** saída HTML escapada via `escapar(...)`, proteção XML em OOXML, sanitização `^[=+@-]` em células `.csv` e `.xlsx`, e bloqueio de origens não confiáveis no parâmetro `?api=`.
