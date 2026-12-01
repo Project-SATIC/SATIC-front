@@ -15,7 +15,7 @@ function criarServidorEstatico() {
     if (!file.startsWith(root + path.sep)) { res.writeHead(403); return res.end(); }
     fs.readFile(file, (error, data) => {
       if (error) { res.writeHead(404); return res.end(); }
-      res.setHeader('Content-Type', ({'.html':'text/html; charset=utf-8','.css':'text/css; charset=utf-8','.js':'text/javascript; charset=utf-8'})[path.extname(file)] || 'application/octet-stream');
+      res.setHeader('Content-Type', ({'.html':'text/html; charset=utf-8','.css':'text/css; charset=utf-8','.js':'text/javascript; charset=utf-8','.png':'image/png','.jpg':'image/jpeg','.jpeg':'image/jpeg','.svg':'image/svg+xml','.ico':'image/x-icon'})[path.extname(file)] || 'application/octet-stream');
       res.end(data);
     });
   });

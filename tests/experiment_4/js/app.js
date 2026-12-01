@@ -8,6 +8,7 @@
     const { SLOTS_INSTITUCIONAIS, DIAS_SEMANA, criarDadosIniciais, inspecionarTurma, obterConflitosConsolidados, verificarViabilidadeSlot,
         ocupa, blocoDoDia, moverTurma, contarRascunho } = window.SATIC_DATA;
     const HELPERS = window.SATIC_HELPERS;
+    const EXPORTERS = window.SATIC_EXPORTERS;
     const ICONS = window.SATIC_ICONS;
 
     const appState = {
@@ -21,8 +22,15 @@
             periodo: "todos",
             espaco: "todos",
             professor: "todos",
+            buscaNaoAlocadas: "",
+            filtroNaoAlocadas: "todos",
+            ordemNaoAlocadasCol: "codigo",
+            ordemNaoAlocadasDir: "asc",
             filtrosAbertos: false,
             painelPendentesRecolhido: false,
+            sabadoRecolhido: true,
+            expandirTodas: false,
+            turmasExpandidas: {},
             turmaSelecionadaId: null,
             modoEdicaoDrawer: false,
             turmaEmMovimentoId: null
@@ -37,6 +45,8 @@
             busca: "",
             tipo: "todos",
             status: "todos",
+            ordemColuna: "espaco",
+            ordemDirecao: "asc",
             espacoSelecionadoId: null,
             modoEdicao: false,
             criandoNovo: false
@@ -48,16 +58,23 @@
             periodo: "todos",
             status: "todos",
             ambiente: "todos",
+            ordemColuna: "codigo",
+            ordemDirecao: "asc",
             filtrosAbertos: false,
             turmaSelecionadaId: null,
-            modoEdicao: false
+            modoEdicao: false,
+            criandoNovo: false
         },
 
         professores: {
             busca: "",
             status: "todos",
+            ordemColuna: "nome",
+            ordemDirecao: "asc",
             professorSelecionadoId: null,
-            slotSelecionado: null
+            slotSelecionado: null,
+            modoEdicao: false,
+            criandoNovo: false
         }
     };
 
@@ -66,9 +83,158 @@
     let geracaoSeq = 0;
     let confirmandoRascunho = false;
     let consultandoMotor = false;
+    let ultimoDragEndTs = 0;
+
+    const PERIODO_PPC_PADRAO = {
+        COMP359: { CC: "1º", EC: "1º", IA: "1º" },
+        COMP360: { CC: "1º", EC: "2º", IA: "2º" },
+        COMP361: { CC: "1º", EC: "6º", IA: "5º" },
+        COMP362: { CC: "1º", EC: "1º", IA: "1º" },
+        COMP363: { CC: "1º", EC: "1º", IA: "2º" },
+        ECOM001: { CC: "1º", EC: "1º", IA: "1º" },
+        ECOM002: { CC: "1º", EC: "1º", IA: "2º" },
+        ECOM003: { CC: "1º", EC: "1º", IA: "1º" },
+        ECOM004: { CC: "1º", EC: "1º", IA: "1º" },
+        IART001: { IA: "1º", CC: "1º", EC: "1º" },
+        IART002: { IA: "1º", CC: "1º", EC: "1º" },
+        COMP364: { CC: "2º", EC: "2º", IA: "2º" },
+        COMP365: { CC: "2º", EC: "7º", IA: "3º" },
+        COMP366: { CC: "2º", EC: "4º", IA: "Eletiva" },
+        COMP367: { CC: "2º", EC: "1º", IA: "3º" },
+        ECOM005: { CC: "2º", EC: "1º", IA: "3º" },
+        ECOM007: { CC: "1º", EC: "2º", IA: "2º" },
+        ECOM008: { CC: "2º", EC: "2º", IA: "2º" },
+        ECOM009: { CC: "2º", EC: "2º", IA: "3º" },
+        ECOM010: { EC: "2º", CC: "Eletiva", IA: "Eletiva" },
+        ECOM011: { CC: "3º", EC: "2º", IA: "3º" },
+        COMP368: { CC: "3º", EC: "5º", IA: "Eletiva" },
+        COMP369: { CC: "3º", EC: "5º", IA: "Eletiva" },
+        COMP370: { CC: "3º", EC: "4º", IA: "2º" },
+        COMP371: { CC: "3º", EC: "2º", IA: "3º" },
+        ECOM014: { EC: "3º", CC: "Eletiva", IA: "Eletiva" },
+        ECOM015: { EC: "3º", CC: "Eletiva", IA: "Eletiva" },
+        ECOM016: { EC: "3º", CC: "Eletiva", IA: "Eletiva" },
+        ECOM017: { CC: "Eletiva", EC: "3º", IA: "4º" },
+        COMP404: { CC: "Eletiva", EC: "3º", IA: "4º" },
+        ECOM057: { EC: "3º", CC: "Eletiva", IA: "Eletiva" },
+        COMP372: { CC: "4º", EC: "4º", IA: "2º" },
+        COMP373: { CC: "4º", EC: "4º", IA: "4º" },
+        COMP374: { CC: "4º", EC: "5º", IA: "Eletiva" },
+        COMP376: { CC: "4º", EC: "4º", IA: "5º" },
+        ECOM018: { CC: "4º", EC: "4º", IA: "4º" },
+        ECOM019: { CC: "4º", EC: "4º", IA: "5º" },
+        ECOM020: { CC: "3º", EC: "4º", IA: "2º" },
+        ECOM022: { EC: "4º", CC: "Eletiva", IA: "Eletiva" },
+        ECOM023: { EC: "4º", CC: "Eletiva", IA: "Eletiva" },
+        ECOM025: { CC: "2º", EC: "4º", IA: "Eletiva" },
+        COMP378: { CC: "5º", EC: "6º", IA: "Eletiva" },
+        COMP379: { CC: "5º", EC: "6º", IA: "Eletiva" },
+        COMP380: { CC: "5º", EC: "7º", IA: "1º" },
+        COMP381: { CC: "5º", EC: "8º", IA: "6º" },
+        ECOM027: { CC: "4º", EC: "5º", IA: "Eletiva" },
+        ECOM028: { EC: "5º", CC: "Eletiva", IA: "Eletiva" },
+        ECOM029: { CC: "3º", EC: "5º", IA: "Eletiva" },
+        ECOM030: { EC: "5º", CC: "Eletiva", IA: "Eletiva" },
+        ECOM033: { CC: "3º", EC: "5º", IA: "Eletiva" },
+        COMP382: { CC: "6º", EC: "6º", IA: "6º" },
+        ECOM031: { EC: "6º", CC: "5º", IA: "Eletiva" },
+        ECOM032: { EC: "6º", CC: "5º", IA: "Eletiva" },
+        ECOM034: { EC: "6º", CC: "Eletiva", IA: "Eletiva" },
+        ECOM035: { EC: "6º", CC: "Eletiva", IA: "Eletiva" },
+        ECOM036: { CC: "Eletiva", EC: "6º", IA: "Eletiva" },
+        ECOM048: { EC: "6º", CC: "1º", IA: "5º" },
+        COMP386: { CC: "7º", EC: "2º", IA: "9º" },
+        COMP387: { CC: "7º", EC: "8º", IA: "Eletiva" },
+        ECOM041: { CC: "2º", EC: "7º", IA: "3º" },
+        ECOM043: { EC: "7º", CC: "5º", IA: "1º" },
+        ECOM063: { EC: "7º", CC: "Eletiva", IA: "Eletiva" },
+        ECOM039: { CC: "5º", EC: "8º", IA: "6º" },
+        ECOM042: { CC: "Eletiva", EC: "8º", IA: "Eletiva" },
+        ECOM044: { CC: "Eletiva", EC: "8º", IA: "Eletiva" },
+        ECIV018: { EC: "8º", CC: "Eletiva", IA: "Eletiva" },
+        ECOM119: { EC: "8º", CC: "Eletiva", IA: "Eletiva" },
+        COMP390: { CC: "Eletiva", EC: "Eletiva", IA: "4º" },
+        COMP392: { CC: "Eletiva", EC: "8º", IA: "Eletiva" },
+        COMP393: { CC: "Eletiva", EC: "Eletiva", IA: "6º" },
+        COMP401: { CC: "Eletiva", EC: "Eletiva", IA: "3º" },
+    };
 
     function cursosDe(t) {
-        return String(t.curso || "").split(",").map((c) => c.trim()).filter(Boolean);
+        return String(t.curso || "").split(",").map((c) => c.trim().toUpperCase()).filter(Boolean);
+    }
+
+    function periodosPorCursoDe(cursoStr, periodoStr, codigoDisciplina = "") {
+        const cursos = String(cursoStr || "").split(",").map((c) => c.trim().toUpperCase()).filter(Boolean);
+        const cod = String(codigoDisciplina || "").trim().toUpperCase();
+        const ppc = PERIODO_PPC_PADRAO[cod] || {};
+        const texto = String(periodoStr || "").trim();
+        const mapa = {};
+        if (texto.includes("/") || /\b(CC|EC|IA)\b/i.test(texto)) {
+            for (const parte of texto.split("/").map((p) => p.trim()).filter(Boolean)) {
+                const m = parte.match(/^(.+?)\s+(CC|EC|IA)$/i);
+                if (m) {
+                    mapa[m[2].toUpperCase()] = m[1].trim();
+                }
+            }
+        }
+        const valorUnico = Object.keys(mapa).length === 0 && texto && texto !== "—" ? texto : null;
+        for (const c of ["CC", "EC", "IA"]) {
+            if (!mapa[c]) {
+                if (cursos.includes(c) && valorUnico) {
+                    mapa[c] = ppc[c] && cursos.length > 1 ? ppc[c] : valorUnico;
+                } else {
+                    mapa[c] = ppc[c] || valorUnico || "Eletiva";
+                }
+            }
+        }
+        return mapa;
+    }
+
+    function formatarPeriodoPorCurso(cursoStr, periodoStr, codigoDisciplina = "") {
+        const cursos = String(cursoStr || "").split(",").map((c) => c.trim().toUpperCase()).filter(Boolean);
+        if (cursos.length === 0) return periodoStr || "Eletiva";
+        const mapa = periodosPorCursoDe(cursoStr, periodoStr, codigoDisciplina);
+        return cursos.map((c) => `${mapa[c] || "Eletiva"} ${c}`).join(" / ");
+    }
+
+    function rotuloPeriodoCompacto(cursoStr, periodoStr, codigoDisciplina = "") {
+        const cursos = String(cursoStr || "").split(",").map((c) => c.trim().toUpperCase()).filter(Boolean);
+        if (cursos.length === 0) return periodoStr || "Eletiva";
+        const mapa = periodosPorCursoDe(cursoStr, periodoStr, codigoDisciplina);
+        const distintos = new Set(cursos.map((c) => mapa[c] || "Eletiva"));
+        if (cursos.length > 1 && distintos.size > 1) {
+            return cursos.map((c) => `${mapa[c] || "Eletiva"} ${c}`).join(" / ");
+        }
+        return mapa[cursos[0]] || "Eletiva";
+    }
+
+    function bateFiltroPeriodo(turma, cursoFiltro, periodoFiltro) {
+        if (!periodoFiltro || periodoFiltro === "todos") return true;
+        const mapa = periodosPorCursoDe(turma.curso, turma.periodo, turma.codigo);
+        if (cursoFiltro && cursoFiltro !== "todos") {
+            return mapa[cursoFiltro] === periodoFiltro;
+        }
+        const cursos = cursosDe(turma);
+        return cursos.some((c) => mapa[c] === periodoFiltro);
+    }
+
+    function renderizarBadgesCurso(cursoStr, periodoStr, incluirPeriodo = false, codigoDisciplina = "") {
+        const lista = String(cursoStr || "").split(",").map((c) => c.trim().toUpperCase()).filter(Boolean);
+        const pills = lista.map((c) => {
+            const cls = c === "CC" ? "is-cc" : c === "EC" ? "is-ec" : c === "IA" ? "is-ia" : "";
+            return `<span class="course-badge ${cls}" title="Curso: ${escapar(c)}">${escapar(c)}</span>`;
+        });
+        if (incluirPeriodo && periodoStr && periodoStr !== "—") {
+            const rotulo = rotuloPeriodoCompacto(cursoStr, periodoStr, codigoDisciplina);
+            const titulo = formatarPeriodoPorCurso(cursoStr, periodoStr, codigoDisciplina);
+            pills.push(`<span class="course-badge is-periodo" title="Período: ${escapar(titulo)}">${escapar(rotulo)}</span>`);
+        }
+        return `<span class="course-badges-group">${pills.join("")}</span>`;
+    }
+
+    function renderizarBadgesPeriodo(cursoStr, periodoStr, codigoDisciplina = "") {
+        const rotulo = formatarPeriodoPorCurso(cursoStr, periodoStr, codigoDisciplina);
+        return `<span class="course-badge is-periodo" title="Período curricular por curso: ${escapar(rotulo)}">${escapar(rotulo)}</span>`;
     }
 
     /** Docentes da turma: "Ranilson Paiva" ou "Willy Tiengo +3" (co-docência). */
@@ -88,6 +254,158 @@
 
     function nomeEspaco(id) {
         return appState.dados.espacos.find((e) => e.id === id)?.nome || id || 'Sem sala';
+    }
+
+    function compararTexto(a, b) {
+        return String(a || "").localeCompare(String(b || ""), "pt-BR", { numeric: true, sensitivity: "base" });
+    }
+
+    function atualizarCabecalhosOrdenacao(tabela, colunaAtiva, direcaoAtiva) {
+        document.querySelectorAll(`.th-sort-btn[data-sort-table="${tabela}"]`).forEach((btn) => {
+            const col = btn.getAttribute("data-sort-col");
+            const ativo = col === colunaAtiva;
+            btn.classList.toggle("is-active", ativo);
+            const icon = btn.querySelector(".th-sort-icon");
+            if (icon) {
+                icon.textContent = ativo ? (direcaoAtiva === "asc" ? "▲" : "▼") : "⇅";
+            }
+            const th = btn.closest("th");
+            if (th) {
+                th.setAttribute("aria-sort", ativo ? (direcaoAtiva === "asc" ? "ascending" : "descending") : "none");
+            }
+        });
+    }
+
+    function rotuloAlocacaoOrdenacao(t) {
+        const diag = inspecionarTurma(appState.dados, t);
+        if (!diag.alocada) return "Sem sala";
+        return `${nomeEspaco(t.sala)} · ${rotuloHorario(t)}`;
+    }
+
+    function ordenarListaTurmas(lista, coluna, direcao) {
+        const fator = direcao === "desc" ? -1 : 1;
+        return [...lista].sort((a, b) => {
+            let cmp = 0;
+            switch (coluna) {
+                case "codigo":
+                    cmp = compararTexto(a.codigo, b.codigo);
+                    break;
+                case "disciplina":
+                    cmp = compararTexto(a.disciplina, b.disciplina);
+                    break;
+                case "turma":
+                    cmp = compararTexto(a.turma, b.turma);
+                    break;
+                case "curso":
+                    cmp = compararTexto(
+                        `${a.curso} ${formatarPeriodoPorCurso(a.curso, a.periodo, a.codigo)}`,
+                        `${b.curso} ${formatarPeriodoPorCurso(b.curso, b.periodo, b.codigo)}`
+                    );
+                    break;
+                case "professor":
+                    cmp = compararTexto(rotuloDocentes(a), rotuloDocentes(b));
+                    break;
+                case "alunos":
+                    cmp = (Number(a.alunos) || 0) - (Number(b.alunos) || 0);
+                    break;
+                case "ambiente":
+                    cmp = compararTexto(a.ambienteExigido, b.ambienteExigido);
+                    break;
+                case "alocacao":
+                    cmp = compararTexto(rotuloAlocacaoOrdenacao(a), rotuloAlocacaoOrdenacao(b));
+                    break;
+                default:
+                    cmp = compararTexto(a.codigo, b.codigo);
+            }
+            if (cmp === 0) cmp = compararTexto(a.codigo, b.codigo) || compararTexto(a.turma, b.turma);
+            return cmp * fator;
+        });
+    }
+
+    function rotuloStatusProfessor(p) {
+        const turmasProf = appState.dados.turmas.filter((t) => (t.professores || []).includes(p.id));
+        const problemasDocentes = turmasProf.flatMap((t) =>
+            inspecionarTurma(appState.dados, t).problemas.filter((pr) => pr.tipo === "docente")
+        );
+        if (problemasDocentes.some((pr) => pr.categoria === "Professor")) return "Choque docente";
+        if (problemasDocentes.some((pr) => pr.categoria === "Disponibilidade")) return "Indisponível";
+        return "Regular";
+    }
+
+    function pesoRegimeProfessor(regime) {
+        const r = String(regime || "").toUpperCase();
+        if (r === "DE") return 3;
+        if (r === "40H") return 2;
+        if (r === "20H") return 1;
+        return 0;
+    }
+
+    function ordenarListaProfessores(lista, coluna, direcao) {
+        const fator = direcao === "desc" ? -1 : 1;
+        return [...lista].sort((a, b) => {
+            let cmp = 0;
+            switch (coluna) {
+                case "nome":
+                    cmp = compararTexto(a.nome, b.nome);
+                    break;
+                case "siape":
+                    cmp = compararTexto(a.siape, b.siape);
+                    break;
+                case "regime":
+                    cmp = (pesoRegimeProfessor(b.regime) - pesoRegimeProfessor(a.regime)) || compararTexto(a.regime, b.regime);
+                    break;
+                case "carga": {
+                    const cargaA = window.SATIC_DATA.calcularCargaDocente(appState.dados, a.id);
+                    const cargaB = window.SATIC_DATA.calcularCargaDocente(appState.dados, b.id);
+                    cmp = cargaA - cargaB;
+                    break;
+                }
+                case "turmas": {
+                    const qtdA = appState.dados.turmas.filter((t) => (t.professores || []).includes(a.id)).length;
+                    const qtdB = appState.dados.turmas.filter((t) => (t.professores || []).includes(b.id)).length;
+                    cmp = qtdA - qtdB;
+                    break;
+                }
+                case "status":
+                    cmp = compararTexto(rotuloStatusProfessor(a), rotuloStatusProfessor(b));
+                    break;
+                default:
+                    cmp = compararTexto(a.nome, b.nome);
+            }
+            if (cmp === 0) cmp = compararTexto(a.nome, b.nome);
+            return cmp * fator;
+        });
+    }
+
+    function ordenarListaEspacos(lista, coluna, direcao) {
+        const fator = direcao === "desc" ? -1 : 1;
+        return [...lista].sort((a, b) => {
+            let cmp = 0;
+            switch (coluna) {
+                case "espaco":
+                    cmp = compararTexto(a.nome, b.nome);
+                    break;
+                case "tipo":
+                    cmp = compararTexto(a.tipo, b.tipo);
+                    break;
+                case "capacidade":
+                    cmp = (Number(a.capacidade) || 0) - (Number(b.capacidade) || 0);
+                    break;
+                case "equipamentos": {
+                    const pesoA = (Number(a.pcs) || 0) * 10 + (a.equipamentos?.length || 0);
+                    const pesoB = (Number(b.pcs) || 0) * 10 + (b.equipamentos?.length || 0);
+                    cmp = (pesoA - pesoB) || compararTexto((a.equipamentos || []).join(", "), (b.equipamentos || []).join(", "));
+                    break;
+                }
+                case "status":
+                    cmp = compararTexto(a.status, b.status);
+                    break;
+                default:
+                    cmp = compararTexto(a.nome, b.nome);
+            }
+            if (cmp === 0) cmp = compararTexto(a.nome, b.nome);
+            return cmp * fator;
+        });
     }
 
     let focoAntesModal = null;
@@ -178,6 +496,8 @@
         });
 
         if (opcoes.selecionarTurmaMatriz) {
+            if (!appState.matriz.turmasExpandidas) appState.matriz.turmasExpandidas = {};
+            appState.matriz.turmasExpandidas[opcoes.selecionarTurmaMatriz] = true;
             appState.matriz.turmaSelecionadaId = opcoes.selecionarTurmaMatriz;
             appState.matriz.diaSelecionado = null;
             appState.matriz.modoEdicaoDrawer = false;
@@ -534,17 +854,52 @@
         const passaFiltrosMatriz = (t) =>
             passaBusca(t) &&
             (appState.matriz.curso === "todos" || cursosDe(t).includes(appState.matriz.curso)) &&
-            (appState.matriz.periodo === "todos" || t.periodo === appState.matriz.periodo) &&
+            bateFiltroPeriodo(t, appState.matriz.curso, appState.matriz.periodo) &&
             (appState.matriz.espaco === "todos" || t.sala === appState.matriz.espaco) &&
             (appState.matriz.professor === "todos" || (t.professores || []).includes(appState.matriz.professor));
 
         const todasNaoAlocadas = appState.dados.turmas.filter((t) => !t.sala || !t.slot);
-        const naoAlocadas = todasNaoAlocadas.filter(
-            (t) =>
+        const termoFila = (appState.matriz.buscaNaoAlocadas || "").trim().toLowerCase();
+        const filtroFila = appState.matriz.filtroNaoAlocadas || "todos";
+
+        document.querySelectorAll(".unalloc-pill-btn[data-unalloc-filter]").forEach((btn) => {
+            const ativo = btn.getAttribute("data-unalloc-filter") === filtroFila;
+            btn.classList.toggle("is-active", ativo);
+            btn.setAttribute("aria-pressed", String(ativo));
+        });
+        const selUnallocCol = document.getElementById("unallocated-sort-col");
+        if (selUnallocCol) selUnallocCol.value = appState.matriz.ordemNaoAlocadasCol || "codigo";
+        const btnUnallocDir = document.getElementById("unallocated-sort-dir");
+        if (btnUnallocDir) {
+            const ehNumerico = appState.matriz.ordemNaoAlocadasCol === "alunos";
+            const asc = appState.matriz.ordemNaoAlocadasDir !== "desc";
+            btnUnallocDir.textContent = ehNumerico ? (asc ? "Menor ▲" : "Maior ▼") : (asc ? "A→Z ▲" : "Z→A ▼");
+        }
+
+        const naoAlocadasFiltradas = todasNaoAlocadas.filter((t) => {
+            const passaMatriz =
                 passaBusca(t) &&
                 (appState.matriz.curso === "todos" || cursosDe(t).includes(appState.matriz.curso)) &&
-                (appState.matriz.periodo === "todos" || t.periodo === appState.matriz.periodo) &&
-                (appState.matriz.professor === "todos" || (t.professores || []).includes(appState.matriz.professor))
+                bateFiltroPeriodo(t, appState.matriz.curso, appState.matriz.periodo) &&
+                (appState.matriz.professor === "todos" || (t.professores || []).includes(appState.matriz.professor));
+            if (!passaMatriz) return false;
+
+            if (filtroFila === "Lab" && t.ambienteExigido !== "Laboratório") return false;
+            if ((filtroFila === "CC" || filtroFila === "EC" || filtroFila === "IA") && !cursosDe(t).includes(filtroFila)) {
+                return false;
+            }
+            if (termoFila) {
+                const docentes = (t.professores && t.professores.length ? t.professores : [t.professor])
+                    .flatMap((id) => [id, nomeCompletoProfessor(id)]);
+                const campos = [t.codigo, t.disciplina, ...docentes, t.curso, t.periodo, t.ambienteExigido];
+                if (!campos.some((c) => String(c).toLowerCase().includes(termoFila))) return false;
+            }
+            return true;
+        });
+        const naoAlocadas = ordenarListaTurmas(
+            naoAlocadasFiltradas,
+            appState.matriz.ordemNaoAlocadasCol || "codigo",
+            appState.matriz.ordemNaoAlocadasDir || "asc"
         );
 
         const semPendencias = todasNaoAlocadas.length === 0;
@@ -589,7 +944,7 @@
                                 <span>${t.codigo}</span>
                                 ${tagAmbiente}
                             </span>
-                            <span>${escapar(t.curso)}</span>
+                            ${renderizarBadgesCurso(t.curso, t.periodo, true, t.codigo)}
                         </div>
                         <div class="unallocated-name">${escapar(t.disciplina)}</div>
                         <div class="unallocated-meta"><span class="mono-num">${t.alunos}</span> alunos${reqTexto} · ${escapar(rotuloDocentes(t))}</div>
@@ -625,6 +980,15 @@
 
         if (scheduleGridEl) {
             scheduleGridEl.classList.toggle("is-moving-mode", Boolean(turmaMovimento));
+            scheduleGridEl.classList.toggle("is-sab-collapsed", Boolean(appState.matriz.sabadoRecolhido && !turmaMovimento));
+        }
+        const sabIconEl = document.getElementById("sab-toggle-icon");
+        if (sabIconEl) {
+            sabIconEl.textContent = appState.matriz.sabadoRecolhido && !turmaMovimento ? "▸" : "◂";
+        }
+        const btnExpandAll = document.getElementById("matrix-toggle-expand-all");
+        if (btnExpandAll) {
+            btnExpandAll.querySelector("span").textContent = appState.matriz.expandirTodas ? "Retrair turmas" : "Expandir turmas";
         }
 
         const slotsVisiveis = SLOTS_INSTITUCIONAIS.filter(
@@ -648,6 +1012,19 @@
                 const turmasCelula = appState.dados.turmas.filter(
                     (t) => t.sala && ocupa(t, dia.id, slot.id) && passaFiltrosMatriz(t)
                 );
+
+                if (dia.id === "SAB" && appState.matriz.sabadoRecolhido && !turmaMovimento) {
+                    const qtdSab = turmasCelula.length;
+                    return `
+                    <td
+                        data-cell-dia="SAB"
+                        data-cell-slot="${slot.id}"
+                        data-toggle-sabado="true"
+                        title="${qtdSab ? `${qtdSab} aula(s) no sábado · Clique para expandir Sábado` : "Clique para expandir coluna de Sábado"}"
+                    >
+                        <div class="sab-collapsed-pill ${qtdSab ? "has-classes" : ""}">${qtdSab ? qtdSab : "·"}</div>
+                    </td>`;
+                }
 
                 let classeDrop = "";
                 let hintHtml = "";
@@ -675,31 +1052,39 @@
                         const diag = inspecionarTurma(appState.dados, t);
                         const temConflito = diag.problemas.length > 0;
                         const isSelected = appState.matriz.turmaSelecionadaId === t.id;
+                        const isExpanded = Boolean(appState.matriz.turmasExpandidas?.[t.id]);
                         const isMovingCard = Boolean(turmaMovimento && turmaMovimento.id === t.id);
                         const conflitoInfo = temConflito ? obterRotuloConflito(t, diag) : null;
                         const inicioBloco = blocoDoDia(t, dia.id)[0] === `${dia.id}-${slot.id}`;
                         const noRascunho = Boolean(appState.dados.rascunho && appState.dados.rascunho[t.id]);
 
+                        const exigeLabCard = t.ambienteExigido === "Laboratório";
+                        const ehExternaFixa = t.status === "EXTERNA_FIXA";
+
                         return `
                         <button
                             type="button"
-                            class="event-block ${temConflito ? "has-conflict" : ""} ${isSelected ? "is-selected" : ""} ${isMovingCard ? "is-moving" : ""} ${inicioBloco ? "" : "is-continuation"} ${noRascunho ? "is-draft" : ""}"
+                            class="event-block ${temConflito ? "has-conflict" : ""} ${isSelected ? "is-selected" : ""} ${isExpanded ? "is-expanded" : ""} ${isMovingCard ? "is-moving" : ""} ${inicioBloco ? "" : "is-continuation"} ${noRascunho ? "is-draft" : ""}"
                             draggable="true"
                             data-event-turma="${t.id}"
                             data-event-dia="${dia.id}"
-                            title="${escapar(`${t.codigo} · ${rotuloHorario(t)}${inicioBloco ? "" : " (continuação do bloco)"}`)}"
+                            aria-expanded="${String(isExpanded)}"
+                            title="${escapar(`${t.codigo} · ${t.disciplina} · ${nomeEspaco(t.sala)} (${isExpanded ? "clique no nome para abrir detalhes ou fora para retrair" : "clique para expandir"})`)}"
                         >
-                            <div class="event-top-row">
+                            <div class="event-top-row ${exigeLabCard ? "has-center-tag" : ""}">
                                 <span class="event-code">${t.codigo}</span>
-                                ${
-                                    temConflito
-                                        ? `<span class="event-conflict-badge" title="${escapar(conflitoInfo.resumoTooltip)}">${conflitoInfo.curtoHtml}</span>`
-                                        : t.ambienteExigido === "Laboratório"
-                                        ? `<span class="event-tag-lab">LAB</span>`
-                                        : ""
-                                }
+                                ${exigeLabCard ? `<span class="event-tag-lab">LAB</span>` : ""}
+                                <span class="course-badges-group">
+                                    ${ehExternaFixa ? `<span class="course-badge is-externa" title="Reserva externa fixa de outro instituto">EXTERNA</span>` : ""}
+                                    ${renderizarBadgesCurso(t.curso, t.periodo, false)}
+                                    ${
+                                        temConflito
+                                            ? `<span class="event-conflict-badge" title="${escapar(conflitoInfo.resumoTooltip)}">${conflitoInfo.curtoHtml}</span>`
+                                            : ""
+                                    }
+                                </span>
                             </div>
-                            <div class="event-title">${escapar(t.disciplina)}</div>
+                            <div class="event-title" data-open-card-drawer="true" title="Clique no nome para abrir os detalhes à direita">${escapar(t.disciplina)}</div>
                             <div class="event-sub">${escapar(nomeEspaco(t.sala))} · ${escapar(rotuloDocentes(t))}</div>
                         </button>`;
                     })
@@ -720,11 +1105,16 @@
                 </td>`;
             }).join("");
 
+            const partesHora = String(slot.horario || "").split(/[–-]/).map((s) => s.trim()).filter(Boolean);
+            const horarioDuasLinhas = partesHora.length === 2
+                ? `<span>${escapar(partesHora[0])}</span><span>${escapar(partesHora[1])}</span>`
+                : `<span>${escapar(slot.horario)}</span>`;
+
             return `
             <tr>
                 <th scope="row" class="slot-header-cell">
                     <span class="slot-id">${slot.id}</span>
-                    <span class="slot-hours">${slot.horario}</span>
+                    <span class="slot-hours">${horarioDuasLinhas}</span>
                 </th>
                 ${celulasDias}
             </tr>`;
@@ -755,13 +1145,28 @@
         const diag = inspecionarTurma(appState.dados, turma);
 
         if (appState.matriz.modoEdicaoDrawer) {
-            const opcoesSala = appState.dados.espacos
-                .map(
-                    (e) =>
-                        `<option value="${e.id}" ${turma.sala === e.id ? "selected" : ""}>${escapar(e.nome)} (${e.capacidade} lug. · ${e.tipo})</option>`
-                )
+            const salaAtualId = turma.sala || appState.dados.espacos[0]?.id || "";
+            const espacoAtual = appState.dados.espacos.find((e) => String(e.id) === String(salaAtualId)) || appState.dados.espacos[0];
+            const rotuloEspacoOpcao = (e) => `${e.nome} (${e.capacidade} lug. · ${e.tipo})`;
+            const rotuloAtual = espacoAtual ? rotuloEspacoOpcao(espacoAtual) : "Selecione um espaço";
+            const opcoesSalaHtml = appState.dados.espacos
+                .map((e) => {
+                    const selecionado = String(e.id) === String(salaAtualId);
+                    const texto = rotuloEspacoOpcao(e);
+                    return `
+                        <button
+                            type="button"
+                            role="option"
+                            class="alloc-sala-option ${selecionado ? "is-selected" : ""}"
+                            data-select-alloc-sala="${escapar(e.id)}"
+                            data-select-alloc-label="${escapar(texto)}"
+                            aria-selected="${String(selecionado)}"
+                        >
+                            <span class="alloc-sala-option-name">${escapar(e.nome)}</span>
+                            <span class="alloc-sala-option-meta">${e.capacidade} lug. · ${escapar(e.tipo)}</span>
+                        </button>`;
+                })
                 .join("");
-
 
             body.innerHTML = `
                 <form id="form-editar-alocacao-matriz" class="form-stack">
@@ -771,11 +1176,32 @@
                         <span class="cell-muted">Dias 2–7 = SEG–SAB · M/T/N = turno · 1–6 = aulas de 50 min. A turma tem ${turma.aulasSemanais || "?"} aula(s) por semana.</span>
                     </div>
 
-                    <div class="form-group">
-                        <label class="form-label" for="edit-alloc-sala">Espaço físico</label>
-                        <select id="edit-alloc-sala" class="control-select">
-                            ${opcoesSala}
-                        </select>
+                    <div class="form-group alloc-sala-group">
+                        <label class="form-label" for="edit-alloc-sala-trigger">Espaço físico</label>
+                        <input type="hidden" id="edit-alloc-sala" value="${escapar(salaAtualId)}">
+                        <div class="alloc-sala-picker" id="edit-alloc-sala-picker">
+                            <button
+                                type="button"
+                                id="edit-alloc-sala-trigger"
+                                class="control-select alloc-sala-trigger"
+                                data-toggle-alloc-sala="true"
+                                aria-haspopup="listbox"
+                                aria-expanded="false"
+                                aria-controls="edit-alloc-sala-listbox"
+                            >
+                                <span id="edit-alloc-sala-label" class="alloc-sala-trigger-text">${escapar(rotuloAtual)}</span>
+                                <span class="alloc-sala-trigger-caret" aria-hidden="true">▾</span>
+                            </button>
+                            <div
+                                id="edit-alloc-sala-listbox"
+                                class="alloc-sala-listbox"
+                                role="listbox"
+                                aria-label="Lista de espaços físicos"
+                                hidden
+                            >
+                                ${opcoesSalaHtml}
+                            </div>
+                        </div>
                     </div>
 
                     <div class="divider-line"></div>
@@ -846,6 +1272,12 @@
         body.innerHTML = `
             <div class="detail-section">
                 <div class="detail-grid">
+                    <span class="detail-label">Curso</span>
+                    <span class="detail-value">${renderizarBadgesCurso(turma.curso, null, false, turma.codigo)}</span>
+
+                    <span class="detail-label">Período</span>
+                    <span class="detail-value">${renderizarBadgesPeriodo(turma.curso, turma.periodo, turma.codigo)}</span>
+
                     <span class="detail-label">Professor</span>
                     <span class="detail-value">${escapar((turma.professores || []).join(", ") || "Sem docente")}</span>
 
@@ -860,6 +1292,15 @@
 
                     <span class="detail-label">Ambiente</span>
                     <span class="detail-value">${turma.ambienteExigido}</span>
+                    ${
+                        turma.status === "EXTERNA_FIXA"
+                            ? `<span class="detail-label">Origem</span>
+                               <span class="detail-value externa-origin-wrap">
+                                   <span class="course-badge is-externa" tabindex="0">EXTERNA_FIXA</span>
+                                   <span class="externa-origin-hint">Reserva fixa de outro instituto</span>
+                               </span>`
+                            : ""
+                    }
                 </div>
             </div>
 
@@ -1090,15 +1531,21 @@
             btn.setAttribute("aria-pressed", String(ativo));
         });
 
-        const { busca, tipo, status, espacoSelecionadoId } = appState.espacos;
+        const { busca, tipo, status, ordemColuna, ordemDirecao, espacoSelecionadoId } = appState.espacos;
         const termo = busca.trim().toLowerCase();
 
-        const filtrados = appState.dados.espacos.filter((e) => {
-            const bateBusca = !termo || e.nome.toLowerCase().includes(termo) || e.codigo.toLowerCase().includes(termo) || e.equipamentos.join(" ").toLowerCase().includes(termo);
-            const bateTipo = tipo === "todos" || e.tipo === tipo;
-            const bateStatus = status === "todos" || e.status === status;
-            return bateBusca && bateTipo && bateStatus;
-        });
+        atualizarCabecalhosOrdenacao("espacos", ordemColuna || "espaco", ordemDirecao || "asc");
+
+        const filtrados = ordenarListaEspacos(
+            appState.dados.espacos.filter((e) => {
+                const bateBusca = !termo || e.nome.toLowerCase().includes(termo) || e.codigo.toLowerCase().includes(termo) || e.equipamentos.join(" ").toLowerCase().includes(termo);
+                const bateTipo = tipo === "todos" || e.tipo === tipo;
+                const bateStatus = status === "todos" || e.status === status;
+                return bateBusca && bateTipo && bateStatus;
+            }),
+            ordemColuna || "espaco",
+            ordemDirecao || "asc"
+        );
 
         tbody.innerHTML = filtrados
             .map((e) => {
@@ -1270,7 +1717,6 @@
                     <select id="inp-esp-status" class="control-select">
                         <option value="Disponível" ${esp.status === "Disponível" ? "selected" : ""}>Disponível</option>
                         <option value="Manutenção" ${esp.status === "Manutenção" ? "selected" : ""}>Manutenção</option>
-                        <option value="Indisponível" ${esp.status === "Indisponível" ? "selected" : ""}>Indisponível</option>
                     </select>
                 </div>
                 <div class="form-group">
@@ -1344,7 +1790,7 @@
             btn.setAttribute("aria-pressed", String(ativo));
         });
 
-        const { busca, curso, periodo, status, ambiente, turmaSelecionadaId } = appState.turmas;
+        const { busca, curso, periodo, status, ambiente, ordemColuna, ordemDirecao, turmaSelecionadaId } = appState.turmas;
         const selCurso = document.getElementById("turmas-filter-curso");
         const selPeriodo = document.getElementById("turmas-filter-periodo");
         const selAmb = document.getElementById("turmas-filter-ambiente");
@@ -1353,27 +1799,32 @@
         if (selAmb) selAmb.value = ambiente;
 
         renderizarChipsFiltrosTurmas();
+        atualizarCabecalhosOrdenacao("turmas", ordemColuna || "codigo", ordemDirecao || "asc");
 
         const termo = busca.trim().toLowerCase();
 
-        const filtradas = appState.dados.turmas.filter((t) => {
-            const diag = inspecionarTurma(appState.dados, t);
-            const estadoTurma = !diag.alocada ? "pendente" : diag.problemas.length > 0 ? "conflito" : "alocada";
-            const docentes = (t.professores && t.professores.length ? t.professores : [t.professor])
-                .flatMap((id) => [id, nomeCompletoProfessor(id)]);
+        const filtradas = ordenarListaTurmas(
+            appState.dados.turmas.filter((t) => {
+                const diag = inspecionarTurma(appState.dados, t);
+                const estadoTurma = !diag.alocada ? "pendente" : diag.problemas.length > 0 ? "conflito" : "alocada";
+                const docentes = (t.professores && t.professores.length ? t.professores : [t.professor])
+                    .flatMap((id) => [id, nomeCompletoProfessor(id)]);
 
-            const bateBusca =
-                !termo ||
-                t.codigo.toLowerCase().includes(termo) ||
-                t.disciplina.toLowerCase().includes(termo) ||
-                docentes.some((d) => String(d).toLowerCase().includes(termo));
-            const bateCurso = curso === "todos" || cursosDe(t).includes(curso);
-            const batePeriodo = periodo === "todos" || t.periodo === periodo;
-            const bateStatus = status === "todos" || estadoTurma === status;
-            const bateAmb = ambiente === "todos" || t.ambienteExigido === ambiente;
+                const bateBusca =
+                    !termo ||
+                    t.codigo.toLowerCase().includes(termo) ||
+                    t.disciplina.toLowerCase().includes(termo) ||
+                    docentes.some((d) => String(d).toLowerCase().includes(termo));
+                const bateCurso = curso === "todos" || cursosDe(t).includes(curso);
+                const batePeriodo = bateFiltroPeriodo(t, curso, periodo);
+                const bateStatus = status === "todos" || estadoTurma === status;
+                const bateAmb = ambiente === "todos" || t.ambienteExigido === ambiente;
 
-            return bateBusca && bateCurso && batePeriodo && bateStatus && bateAmb;
-        });
+                return bateBusca && bateCurso && batePeriodo && bateStatus && bateAmb;
+            }),
+            ordemColuna || "codigo",
+            ordemDirecao || "asc"
+        );
 
         if (countEl) countEl.textContent = filtradas.length;
 
@@ -1390,19 +1841,14 @@
                     statusHtml = `<span class="event-conflict-badge" title="${escapar(info.resumoTooltip)}">${info.curtoHtml}</span> <span class="cell-muted">${escapar(nomeEspaco(t.sala))}</span>`;
                 }
 
-                const ambienteHtml =
-                    t.ambienteExigido === "Laboratório"
-                        ? `<span class="event-tag-lab">LAB</span>`
-                        : t.ambienteExigido === "Auditório"
-                        ? `<span class="unallocated-tag">AUD</span>`
-                        : `<span class="cell-muted">${escapar(t.ambienteExigido)}</span>`;
+                const ambienteHtml = `<span class="cell-muted">${escapar(t.ambienteExigido)}</span>`;
 
                 return `
                 <tr tabindex="0" aria-selected="${isSelected}" class="is-interactive ${isSelected ? "is-selected" : ""}" data-row-turma="${escapar(t.id)}">
                     <td class="cell-mono">${escapar(t.codigo)}</td>
                     <td class="cell-primary">${escapar(t.disciplina)}</td>
                     <td class="mono-num">${escapar(t.turma)}</td>
-                    <td class="cell-muted">${escapar(t.curso)}</td>
+                    <td>${renderizarBadgesCurso(t.curso, t.periodo, true, t.codigo)}${t.status === "EXTERNA_FIXA" ? ` <span class="course-badge is-externa" title="Reserva externa fixa de outro instituto">EXTERNA</span>` : ""}</td>
                     <td>${escapar(rotuloDocentes(t))}</td>
                     <td class="mono-num">${t.alunos}</td>
                     <td>${ambienteHtml}</td>
@@ -1416,6 +1862,103 @@
         renderizarDrawerTurma();
     }
 
+    function montarFormularioTurma(turma, ehNova = false) {
+        const cursosAtuais = new Set(cursosDe(turma));
+        if (cursosAtuais.size === 0) cursosAtuais.add("CC");
+        const periodosOpcoes = ["1º", "2º", "3º", "4º", "5º", "6º", "7º", "8º", "9º", "10º", "Eletiva"];
+        const periodosMapa = periodosPorCursoDe(turma.curso, turma.periodo, turma.codigo);
+        const cursosConfig = [
+            { id: "CC", cls: "is-cc" },
+            { id: "EC", cls: "is-ec" },
+            { id: "IA", cls: "is-ia" },
+        ];
+        const linhasCursosHtml = cursosConfig
+            .map(({ id, cls }) => {
+                const marcado = cursosAtuais.has(id);
+                const perCurso = periodosMapa[id] || "Eletiva";
+                const opcoesHtml = periodosOpcoes
+                    .map(
+                        (per) =>
+                            `<option value="${per}" ${perCurso === per ? "selected" : ""}>${
+                                per === "Eletiva" ? `Eletiva (${id})` : `${per} Período · Obrigatória (${id})`
+                            }</option>`
+                    )
+                    .join("");
+                return `
+                    <div class="course-periodo-row">
+                        <label class="radio-option">
+                            <input type="checkbox" name="inp-turma-cursos" value="${id}" ${marcado ? "checked" : ""}>
+                            <span class="course-badge ${cls}">${id}</span>
+                        </label>
+                        <select id="inp-turma-periodo-${id}" class="control-select" data-periodo-curso="${id}" aria-label="Período curricular para ${id}" ${marcado ? "" : "disabled"}>
+                            ${opcoesHtml}
+                        </select>
+                    </div>`;
+            })
+            .join("");
+
+        const profOptions = [
+            `<option value="">— Selecione um docente —</option>`,
+            ...appState.dados.professores.map(
+                (p) => `<option value="${escapar(p.id)}" ${turma.professor === p.id ? "selected" : ""}>${escapar(p.nome)}</option>`
+            ),
+        ].join("");
+
+        return `
+            <form id="form-turma" class="form-stack">
+                ${
+                    ehNova
+                        ? `
+                    <div class="form-group">
+                        <label class="form-label" for="inp-turma-codigo">Código da disciplina</label>
+                        <input type="text" id="inp-turma-codigo" class="control-input mono-num" value="${escapar(turma.codigo || "")}" placeholder="Ex.: COMP399 ou ECOM041" required>
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label" for="inp-turma-codturma">Turma</label>
+                        <input type="text" id="inp-turma-codturma" class="control-input mono-num" value="${escapar(turma.turma || "01")}" placeholder="Ex.: 01" required>
+                    </div>`
+                        : ""
+                }
+                <div class="form-group">
+                    <label class="form-label" for="inp-turma-disc">Disciplina</label>
+                    <input type="text" id="inp-turma-disc" class="control-input" value="${escapar(turma.disciplina || "")}" placeholder="Ex.: Sistemas Distribuídos" required>
+                </div>
+                <div class="form-group">
+                    <span class="form-label">Curso(s) e período curricular / obrigatoriedade por curso</span>
+                    <div class="course-periodo-list">
+                        ${linhasCursosHtml}
+                    </div>
+                </div>
+                <div class="form-group">
+                    <label class="form-label" for="inp-turma-prof">Professor responsável</label>
+                    <select id="inp-turma-prof" class="control-select">${profOptions}</select>
+                </div>
+                <div class="form-group">
+                    <label class="form-label" for="inp-turma-alunos">Quantidade de estudantes</label>
+                    <input type="number" id="inp-turma-alunos" class="control-input" value="${turma.alunos || 40}" min="1" max="200">
+                </div>
+                <div class="form-group">
+                    <label class="form-label" for="inp-turma-horario">Horário SIGAA${ehNova ? " (opcional)" : ""}</label>
+                    <input type="text" id="inp-turma-horario" class="control-input mono-num" value="${escapar(turma.horario || "")}" placeholder="Ex.: 35M34 ou 24T12">
+                </div>
+                <div class="form-group">
+                    <label class="form-label" for="inp-turma-amb">Ambiente exigido</label>
+                    <select id="inp-turma-amb" class="control-select">
+                        <option value="Laboratório" ${turma.ambienteExigido === "Laboratório" ? "selected" : ""}>Laboratório</option>
+                        <option value="Sala" ${turma.ambienteExigido !== "Laboratório" && turma.ambienteExigido !== "Auditório" ? "selected" : ""}>Sala</option>
+                        <option value="Auditório" ${turma.ambienteExigido === "Auditório" ? "selected" : ""}>Auditório</option>
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label class="radio-option">
+                        <input type="checkbox" id="inp-turma-formato" ${turma.permitirMudarFormato ? "checked" : ""}>
+                        <span>Permitir que o motor mude o formato dos blocos (ex.: 2+2 → 4 num dia)</span>
+                    </label>
+                </div>
+            </form>
+        `;
+    }
+
     function renderizarDrawerTurma() {
         const drawer = document.getElementById("drawer-turmas");
         const titleEl = document.getElementById("drawer-turmas-title");
@@ -1424,6 +1967,29 @@
         const footer = document.getElementById("drawer-turmas-footer");
 
         if (!drawer || !body) return;
+
+        if (appState.turmas.criandoNovo) {
+            drawer.classList.add("is-open");
+            titleEl.textContent = "Nova turma";
+            subEl.textContent = `Oferta ${appState.dados.semestre || "2026.2"}`;
+            body.innerHTML = montarFormularioTurma({
+                codigo: "",
+                disciplina: "",
+                turma: "01",
+                curso: "CC",
+                periodo: "1º",
+                professor: appState.dados.professores[0]?.id || "",
+                alunos: 40,
+                ambienteExigido: "Sala",
+                horario: "",
+                permitirMudarFormato: false,
+            }, true);
+            footer.innerHTML = `
+                <button type="button" class="btn btn-ghost" data-turma-drawer="cancel">Cancelar</button>
+                <button type="button" class="btn btn-primary" data-turma-drawer="save">Criar turma</button>
+            `;
+            return;
+        }
 
         const turma = appState.dados.turmas.find((t) => t.id === appState.turmas.turmaSelecionadaId);
         if (!turma) {
@@ -1436,41 +2002,7 @@
         subEl.textContent = `${turma.codigo} · Turma ${turma.turma}`;
 
         if (appState.turmas.modoEdicao) {
-            const profOptions = appState.dados.professores
-                .map((p) => `<option value="${escapar(p.id)}" ${turma.professor === p.id ? "selected" : ""}>${escapar(p.nome)}</option>`)
-                .join("");
-
-            body.innerHTML = `
-                <form id="form-turma" class="form-stack">
-                    <div class="form-group">
-                        <label class="form-label" for="inp-turma-disc">Disciplina</label>
-                        <input type="text" id="inp-turma-disc" class="control-input" value="${escapar(turma.disciplina)}" required>
-                    </div>
-                    <div class="form-group">
-                        <label class="form-label" for="inp-turma-prof">Professor responsável</label>
-                        <select id="inp-turma-prof" class="control-select">${profOptions}</select>
-                    </div>
-                    <div class="form-group">
-                        <label class="form-label" for="inp-turma-alunos">Quantidade de estudantes</label>
-                        <input type="number" id="inp-turma-alunos" class="control-input" value="${turma.alunos}" min="1" max="200">
-                    </div>
-                    <div class="form-group">
-                        <label class="form-label" for="inp-turma-amb">Ambiente exigido</label>
-                        <select id="inp-turma-amb" class="control-select">
-                            <option value="Laboratório" ${turma.ambienteExigido === "Laboratório" ? "selected" : ""}>Laboratório</option>
-                            <option value="Sala" ${turma.ambienteExigido === "Sala" ? "selected" : ""}>Sala</option>
-                            <option value="Auditório" ${turma.ambienteExigido === "Auditório" ? "selected" : ""}>Auditório</option>
-                        </select>
-                    </div>
-                    <div class="form-group">
-                        <label class="radio-option">
-                            <input type="checkbox" id="inp-turma-formato" ${turma.permitirMudarFormato ? "checked" : ""}>
-                            <span>Permitir que o motor mude o formato dos blocos (ex.: 2+2 → 4 num dia)</span>
-                        </label>
-                    </div>
-                </form>
-            `;
-
+            body.innerHTML = montarFormularioTurma(turma, false);
             footer.innerHTML = `
                 <button type="button" class="btn btn-ghost" data-turma-drawer="cancel">Cancelar</button>
                 <button type="button" class="btn btn-primary" data-turma-drawer="save">Salvar</button>
@@ -1487,7 +2019,9 @@
                     <span class="detail-label">Código</span>
                     <span class="detail-value cell-mono">${escapar(turma.codigo)}</span>
                     <span class="detail-label">Curso</span>
-                    <span class="detail-value">${escapar(turma.curso)}</span>
+                    <span class="detail-value">${renderizarBadgesCurso(turma.curso, null, false, turma.codigo)}</span>
+                    <span class="detail-label">Período</span>
+                    <span class="detail-value">${renderizarBadgesPeriodo(turma.curso, turma.periodo, turma.codigo)}</span>
                     <span class="detail-label">Professor</span>
                     <span class="detail-value">${escapar((turma.professores || []).join(", ") || "Sem docente")}</span>
                     <span class="detail-label">Estudantes</span>
@@ -1531,7 +2065,10 @@
             <button type="button" class="btn btn-secondary" data-turma-drawer="open-in-matrix">
                 ${diag.alocada ? "Inspecionar na grade" : "Alocar na grade"}
             </button>
-            <button type="button" class="btn btn-primary" data-turma-drawer="edit">Editar turma</button>
+            <div class="flex-row-gap-sm">
+                ${turma.status !== "EXTERNA_FIXA" ? `<button type="button" class="btn btn-danger" data-turma-drawer="delete">Excluir</button>` : ""}
+                <button type="button" class="btn btn-primary" data-turma-drawer="edit">Editar turma</button>
+            </div>
         `;
     }
 
@@ -1549,18 +2086,24 @@
             btn.setAttribute("aria-pressed", String(ativo));
         });
 
-        const { busca, status, professorSelecionadoId } = appState.professores;
+        const { busca, status, ordemColuna, ordemDirecao, professorSelecionadoId } = appState.professores;
         const termo = busca.trim().toLowerCase();
 
-        const linhas = appState.dados.professores.filter((p) => {
-            const turmasProf = appState.dados.turmas.filter((t) => (t.professores || []).includes(p.id));
-            const temConflito = turmasProf.some((t) => inspecionarTurma(appState.dados, t).problemas.some((pr) => pr.tipo === "docente"));
-            const estado = temConflito ? "conflito" : "regular";
+        atualizarCabecalhosOrdenacao("professores", ordemColuna || "nome", ordemDirecao || "asc");
 
-            const bateBusca = HELPERS.filtrarProfessorPorTermo(p, termo);
-            const bateStatus = status === "todos" || estado === status;
-            return bateBusca && bateStatus;
-        });
+        const linhas = ordenarListaProfessores(
+            appState.dados.professores.filter((p) => {
+                const turmasProf = appState.dados.turmas.filter((t) => (t.professores || []).includes(p.id));
+                const temConflito = turmasProf.some((t) => inspecionarTurma(appState.dados, t).problemas.some((pr) => pr.tipo === "docente"));
+                const estado = temConflito ? "conflito" : "regular";
+
+                const bateBusca = HELPERS.filtrarProfessorPorTermo(p, termo);
+                const bateStatus = status === "todos" || estado === status;
+                return bateBusca && bateStatus;
+            }),
+            ordemColuna || "nome",
+            ordemDirecao || "asc"
+        );
 
         if (countEl) {
             countEl.innerHTML = `<span class="mono-num">${linhas.length}</span> ${linhas.length === 1 ? "docente" : "docentes"}`;
@@ -1620,10 +2163,55 @@
         const titleEl = document.getElementById("drawer-professores-title");
         const subEl = document.getElementById("drawer-professores-subtitle");
         const body = document.getElementById("drawer-professores-body");
+        const footer = document.getElementById("drawer-professores-footer");
 
         if (!drawer || !body) return;
 
         const prof = appState.dados.professores.find((p) => p.id === appState.professores.professorSelecionadoId);
+
+        if (appState.professores.criandoNovo || (appState.professores.modoEdicao && prof)) {
+            const editando = !appState.professores.criandoNovo && Boolean(prof);
+            const regimeAtual = editando ? (prof.regime || "DE") : "DE";
+            const cargaMaxAtual = editando ? (prof.cargaMax ?? 16) : 16;
+            drawer.classList.add("is-open");
+            titleEl.textContent = editando ? "Editar docente" : "Novo docente";
+            subEl.innerHTML = editando
+                ? `SIAPE <span class="mono-num">${escapar(prof.siape)}</span>`
+                : "Cadastro no banco de dados";
+            body.innerHTML = `
+                <form id="form-professor" class="form-stack">
+                    <div class="form-group">
+                        <label class="form-label" for="inp-prof-nome">Nome completo</label>
+                        <input type="text" id="inp-prof-nome" class="control-input" value="${editando ? escapar(prof.nome) : ""}" placeholder="Ex.: Maria Cristina Tenório" required>
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label" for="inp-prof-siape">Matrícula SIAPE</label>
+                        <input type="text" id="inp-prof-siape" class="control-input mono-num" value="${editando ? escapar(prof.siape) : ""}" placeholder="Ex.: 2026101" ${editando ? "readonly" : ""} required>
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label" for="inp-prof-regime">Regime de trabalho</label>
+                        <select id="inp-prof-regime" class="control-select">
+                            <option value="DE" ${regimeAtual === "DE" ? "selected" : ""}>Dedicação Exclusiva (DE)</option>
+                            <option value="40h" ${regimeAtual === "40h" ? "selected" : ""}>40h Semanais</option>
+                            <option value="20h" ${regimeAtual === "20h" ? "selected" : ""}>20h Semanais</option>
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label" for="inp-prof-carga">Carga máxima semanal (aulas de 50 min)</label>
+                        <input type="number" id="inp-prof-carga" class="control-input" value="${cargaMaxAtual}" min="1" max="40">
+                    </div>
+                </form>
+            `;
+            if (footer) {
+                footer.innerHTML = `
+                    <button type="button" class="btn btn-ghost" data-prof-drawer="cancel">Cancelar</button>
+                    <button type="button" class="btn btn-primary" data-prof-drawer="save">${editando ? "Salvar alterações" : "Criar docente"}</button>
+                `;
+            }
+            return;
+        }
+
+        if (footer) footer.innerHTML = "";
         if (!prof) {
             drawer.classList.remove("is-open");
             return;
@@ -1725,6 +2313,12 @@
                 </div>
             </div>
         `;
+
+        if (footer) {
+            footer.innerHTML = `
+                <button type="button" class="btn btn-primary" data-prof-drawer="edit">Editar docente</button>
+            `;
+        }
     }
 
     /* ==========================================================================
@@ -1843,6 +2437,7 @@
             { id: "nav:tela-painel", titulo: "Ir para Visão Geral do Semestre", tituloHtml: "Ir para Visão Geral do Semestre", meta: "Tela" },
             { id: "nav:tela-conflitos", titulo: "Abrir Central de Conflitos e Publicação", tituloHtml: "Abrir Central de Conflitos e Publicação", meta: "Tela" },
             { id: "action:gerar-grade", titulo: "Gerar grade automaticamente", tituloHtml: "Gerar grade automaticamente", meta: "Automação" },
+            { id: "action:zerar-grade", titulo: "Zerar grade (desalocar todas as turmas)", tituloHtml: "Zerar grade (desalocar todas as turmas)", meta: "Grade" },
             { id: "action:reload-server", titulo: "Recarregar dados do servidor", tituloHtml: "Recarregar dados do servidor", meta: "Sistema" },
             ...appState.dados.turmas.map((t) => ({
                 id: `turma:${t.id}`,
@@ -1963,28 +2558,176 @@
         });
     }
 
-    function exportarCSV() {
-        const linhas = [['Código', 'Disciplina', 'Turma', 'Curso', 'Docentes', 'Alunos', 'Espaço', 'Horário', 'Código SIGAA']];
-        appState.dados.turmas.forEach((t) => linhas.push([t.codigo, t.disciplina, t.turma, t.curso, (t.professores || []).join(', '),
-            t.alunos, appState.dados.espacos.find((e) => e.id === t.sala)?.nome || '', rotuloHorario(t), t.horario || '']));
-        const csv = '\ufeff' + linhas.map((linha) => linha.map((valor) => {
-            let texto = String(valor);
-            if (/^[=+@-]/.test(texto)) texto = "'" + texto;
-            return '"' + texto.replace(/"/g, '""') + '"';
-        }).join(';')).join('\r\n');
-        const url = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));
-        const link = document.createElement('a');
+    function baixarArquivo(conteudo, tipoMime, nomeArquivo) {
+        const blob = conteudo instanceof Blob ? conteudo : new Blob([conteudo], { type: tipoMime });
+        const url = URL.createObjectURL(blob);
+        const link = document.createElement("a");
         link.href = url;
-        link.download = `satic-${appState.dados.semestre}.csv`;
+        link.download = nomeArquivo;
         link.click();
         setTimeout(() => URL.revokeObjectURL(url), 1000);
-        mostrarToast('Grade exportada em CSV.');
+    }
+
+    function exportarCSV() {
+        const csv = EXPORTERS.gerarCSVOPcupacaoSalas({
+            semestre: appState.dados.semestre,
+            turmas: appState.dados.turmas,
+            espacos: appState.dados.espacos,
+            dominio: window.SATIC_DATA.dominio(),
+        });
+        baixarArquivo(csv, "text/csv;charset=utf-8", `satic-ocupacao-salas-${appState.dados.semestre}.csv`);
+        mostrarToast("Ocupação de salas exportada em CSV.");
+    }
+
+    function exportarXLSX() {
+        const bytes = EXPORTERS.gerarXLSXPlanilhaSIAP({
+            semestre: appState.dados.semestre,
+            turmas: appState.dados.turmas,
+            espacos: appState.dados.espacos,
+            professores: appState.dados.professores,
+            dominio: window.SATIC_DATA.dominio(),
+        });
+        baixarArquivo(
+            bytes,
+            "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+            `satic-siap-${appState.dados.semestre}.xlsx`
+        );
+        mostrarToast("Planilha SIAP (XLSX) exportada com sucesso.");
+    }
+
+    function fecharDropdownEspacoDrawer() {
+        const picker = document.getElementById("edit-alloc-sala-picker");
+        const trigger = document.getElementById("edit-alloc-sala-trigger");
+        const listbox = document.getElementById("edit-alloc-sala-listbox");
+        if (picker) picker.classList.remove("is-open");
+        if (trigger) trigger.setAttribute("aria-expanded", "false");
+        if (listbox) listbox.hidden = true;
+    }
+
+    function zerarGrade() {
+        const alocadasMoveis = appState.dados.turmas.filter((t) => Boolean(t.sala && t.slot) && t.status !== "EXTERNA_FIXA");
+        if (alocadasMoveis.length === 0) {
+            mostrarToast("A grade já está sem turmas do IC alocadas.");
+            return;
+        }
+        const ok = window.confirm(
+            `Zerar a grade atual?\n\nTodas as ${alocadasMoveis.length} turmas alocadas voltarão para a fila "Não alocadas" (no rascunho). Depois você poderá editar turmas, clicar em "Gerar grade" para recalcular do zero ou "Descartar" para desfazer.`
+        );
+        if (!ok) return;
+
+        for (const t of alocadasMoveis) {
+            moverTurma(appState.dados, t, { sala: null });
+        }
+        appState.dados.sugestoes = null;
+        appState.matriz.painelPendentesRecolhido = false;
+        appState.matriz.turmaEmMovimentoId = null;
+        appState.matriz.turmaSelecionadaId = null;
+        appState.matriz.modoEdicaoDrawer = false;
+        appState.dados.movimento = null;
+        navegarPara("tela-matriz");
+        mostrarToast(`Grade zerada no rascunho (${alocadasMoveis.length} turmas movidas para Não alocadas).`);
     }
 
     function configurarEventos() {
         document.addEventListener("click", (e) => {
             if (!e.target.closest(".dropdown-wrapper")) {
                 document.querySelectorAll(".dropdown-menu.is-open").forEach((m) => m.classList.remove("is-open"));
+            }
+
+            if (!e.target.closest("#edit-alloc-sala-picker")) {
+                fecharDropdownEspacoDrawer();
+            }
+
+            const toggleAllocSalaBtn = e.target.closest("[data-toggle-alloc-sala]");
+            if (toggleAllocSalaBtn) {
+                const picker = document.getElementById("edit-alloc-sala-picker");
+                const listbox = document.getElementById("edit-alloc-sala-listbox");
+                const footerEl = document.getElementById("drawer-matriz-footer");
+                if (picker && listbox) {
+                    const abrindo = listbox.hidden;
+                    if (abrindo) {
+                        const triggerRect = toggleAllocSalaBtn.getBoundingClientRect();
+                        const limiteInferior = footerEl ? footerEl.getBoundingClientRect().top : window.innerHeight - 24;
+                        const maxH = Math.max(120, Math.floor(limiteInferior - triggerRect.bottom - 10));
+                        listbox.style.maxHeight = `${maxH}px`;
+                        listbox.hidden = false;
+                        picker.classList.add("is-open");
+                        toggleAllocSalaBtn.setAttribute("aria-expanded", "true");
+                        const selOpt = listbox.querySelector(".alloc-sala-option.is-selected");
+                        if (selOpt && typeof selOpt.scrollIntoView === "function") {
+                            selOpt.scrollIntoView({ block: "nearest" });
+                        }
+                    } else {
+                        fecharDropdownEspacoDrawer();
+                    }
+                }
+                return;
+            }
+
+            const selectAllocSalaOpt = e.target.closest("[data-select-alloc-sala]");
+            if (selectAllocSalaOpt) {
+                const salaId = selectAllocSalaOpt.getAttribute("data-select-alloc-sala");
+                const rotulo = selectAllocSalaOpt.getAttribute("data-select-alloc-label");
+                const hiddenInput = document.getElementById("edit-alloc-sala");
+                const labelEl = document.getElementById("edit-alloc-sala-label");
+                const listbox = document.getElementById("edit-alloc-sala-listbox");
+                if (hiddenInput) hiddenInput.value = salaId;
+                if (labelEl) labelEl.textContent = rotulo;
+                if (listbox) {
+                    listbox.querySelectorAll(".alloc-sala-option").forEach((opt) => {
+                        const ativo = opt.getAttribute("data-select-alloc-sala") === salaId;
+                        opt.classList.toggle("is-selected", ativo);
+                        opt.setAttribute("aria-selected", String(ativo));
+                    });
+                }
+                fecharDropdownEspacoDrawer();
+                return;
+            }
+
+            if (e.target.closest("[data-clear-grid]")) {
+                document.querySelectorAll(".dropdown-menu.is-open").forEach((m) => m.classList.remove("is-open"));
+                zerarGrade();
+                return;
+            }
+
+            const sortBtn = e.target.closest("[data-sort-table]");
+            if (sortBtn) {
+                const tabela = sortBtn.getAttribute("data-sort-table");
+                const col = sortBtn.getAttribute("data-sort-col");
+                const dirPadrao = sortBtn.getAttribute("data-sort-default") || "asc";
+                const estadoAlvo =
+                    tabela === "turmas"
+                        ? appState.turmas
+                        : tabela === "professores"
+                        ? appState.professores
+                        : tabela === "espacos"
+                        ? appState.espacos
+                        : null;
+                if (estadoAlvo && col) {
+                    if (estadoAlvo.ordemColuna === col) {
+                        estadoAlvo.ordemDirecao = estadoAlvo.ordemDirecao === "asc" ? "desc" : "asc";
+                    } else {
+                        estadoAlvo.ordemColuna = col;
+                        estadoAlvo.ordemDirecao = dirPadrao;
+                    }
+                    if (tabela === "turmas") renderizarTurmas();
+                    else if (tabela === "professores") renderizarProfessores();
+                    else if (tabela === "espacos") renderizarEspacos();
+                }
+                return;
+            }
+
+            const unallocFilterBtn = e.target.closest("[data-unalloc-filter]");
+            if (unallocFilterBtn) {
+                appState.matriz.filtroNaoAlocadas = unallocFilterBtn.getAttribute("data-unalloc-filter") || "todos";
+                renderizarMatriz();
+                return;
+            }
+
+            if (e.target.closest("[data-unalloc-sort-dir]")) {
+                appState.matriz.ordemNaoAlocadasDir = appState.matriz.ordemNaoAlocadasDir === "desc" ? "asc" : "desc";
+                renderizarMatriz();
+                return;
             }
 
             if (appState.matriz.filtrosAbertos && !e.target.closest("#tela-matriz .filters-popover-wrap")) {
@@ -2063,6 +2806,24 @@
                 return;
             }
 
+            if (e.target.closest("[data-toggle-sabado]")) {
+                appState.matriz.sabadoRecolhido = !appState.matriz.sabadoRecolhido;
+                renderizarMatriz();
+                return;
+            }
+
+            if (e.target.closest("[data-toggle-expand-all]")) {
+                appState.matriz.expandirTodas = !appState.matriz.expandirTodas;
+                appState.matriz.turmasExpandidas = {};
+                if (appState.matriz.expandirTodas) {
+                    appState.dados.turmas.forEach((t) => {
+                        appState.matriz.turmasExpandidas[t.id] = true;
+                    });
+                }
+                renderizarMatriz();
+                return;
+            }
+
             if (e.target.closest("[data-toggle-unallocated]")) {
                 appState.matriz.painelPendentesRecolhido = !appState.matriz.painelPendentesRecolhido;
                 renderizarMatriz();
@@ -2083,10 +2844,12 @@
                 if (estavaEmMovimento) {
                     appState.matriz.turmaEmMovimentoId = null;
                     appState.matriz.turmaSelecionadaId = null;
+                    appState.matriz.diaSelecionado = null;
                     appState.dados.movimento = null;
                 } else {
                     appState.matriz.turmaEmMovimentoId = id;
-                    appState.matriz.turmaSelecionadaId = id;
+                    appState.matriz.turmaSelecionadaId = null;
+                    appState.matriz.diaSelecionado = null;
                     appState.dados.movimento = { turmaId: id, diaOrigem: null };
                 }
                 renderizarMatriz();
@@ -2103,12 +2866,28 @@
 
             const eventBlock = e.target.closest("[data-event-turma]");
             if (eventBlock) {
+                if (Date.now() - ultimoDragEndTs < 150) return;
                 const id = eventBlock.getAttribute("data-event-turma");
+                const clicouNoNome = Boolean(e.target.closest("[data-open-card-drawer]"));
                 appState.matriz.turmaEmMovimentoId = null;
-                appState.matriz.turmaSelecionadaId = id;
-                appState.matriz.diaSelecionado = eventBlock.getAttribute("data-event-dia");
                 appState.matriz.modoEdicaoDrawer = false;
                 appState.dados.movimento = null;
+                if (!appState.matriz.turmasExpandidas) appState.matriz.turmasExpandidas = {};
+
+                const estaExpandida = Boolean(appState.matriz.turmasExpandidas[id]);
+                if (!estaExpandida) {
+                    appState.matriz.turmasExpandidas[id] = true;
+                } else if (clicouNoNome) {
+                    appState.matriz.turmaSelecionadaId = id;
+                    appState.matriz.diaSelecionado = eventBlock.getAttribute("data-event-dia");
+                } else {
+                    delete appState.matriz.turmasExpandidas[id];
+                    appState.matriz.expandirTodas = false;
+                    if (appState.matriz.turmaSelecionadaId === id) {
+                        appState.matriz.turmaSelecionadaId = null;
+                        appState.matriz.diaSelecionado = null;
+                    }
+                }
                 renderizarMatriz();
                 return;
             }
@@ -2153,7 +2932,19 @@
                         mostrarToast("Reservas externas fixas não podem ser desalocadas.");
                         return;
                     }
-                    moverTurma(appState.dados, turma, { sala: null });
+                    const horarioInput = document.getElementById("edit-alloc-horario");
+                    const horarioVal = horarioInput ? horarioInput.value.trim().toUpperCase().replace(/\s+/g, " ") : "";
+                    if (horarioVal && horarioVal !== turma.horario) {
+                        try {
+                            window.SATIC_DATA.dominio().horario.obterConjuntoSlots(horarioVal);
+                        } catch (err) {
+                            mostrarToast(`Horário inválido: ${err.message}`);
+                            return;
+                        }
+                        moverTurma(appState.dados, turma, { sala: null, horario: horarioVal });
+                    } else {
+                        moverTurma(appState.dados, turma, { sala: null });
+                    }
                     appState.matriz.modoEdicaoDrawer = false;
                     appState.matriz.turmaEmMovimentoId = null;
                     appState.dados.movimento = null;
@@ -2336,6 +3127,7 @@
             if (rowTurma) {
                 appState.turmas.turmaSelecionadaId = rowTurma.getAttribute("data-row-turma");
                 appState.turmas.modoEdicao = false;
+                appState.turmas.criandoNovo = false;
                 renderizarTurmas();
                 return;
             }
@@ -2346,28 +3138,108 @@
                 const turma = appState.dados.turmas.find((t) => t.id === appState.turmas.turmaSelecionadaId);
                 if (act === "close") {
                     appState.turmas.turmaSelecionadaId = null;
+                    appState.turmas.modoEdicao = false;
+                    appState.turmas.criandoNovo = false;
+                    renderizarTurmas();
+                } else if (act === "new") {
+                    appState.turmas.turmaSelecionadaId = null;
+                    appState.turmas.criandoNovo = true;
+                    appState.turmas.modoEdicao = true;
                     renderizarTurmas();
                 } else if (act === "edit") {
                     appState.turmas.modoEdicao = true;
+                    appState.turmas.criandoNovo = false;
                     renderizarDrawerTurma();
                 } else if (act === "cancel") {
                     appState.turmas.modoEdicao = false;
-                    renderizarDrawerTurma();
-                } else if (act === "save" && turma) {
-                    const disciplina = document.getElementById("inp-turma-disc").value.trim();
-                    const alunos = Number(document.getElementById("inp-turma-alunos").value);
+                    appState.turmas.criandoNovo = false;
+                    renderizarTurmas();
+                } else if (act === "delete" && turma) {
+                    if (!window.confirm(`Excluir a turma ${turma.codigo}-${turma.turma} (${turma.disciplina}) do banco de dados?`)) return;
+                    (async () => {
+                        try {
+                            await SATIC_DATA.removerTurma(appState.dados, turma);
+                            appState.turmas.turmaSelecionadaId = null;
+                            appState.turmas.modoEdicao = false;
+                            renderizarTudo();
+                            mostrarToast(`Turma ${turma.codigo}-${turma.turma} excluída do banco.`);
+                        } catch (err) {
+                            mostrarToast(`Erro ao excluir turma: ${err.message || "falha na API"}`);
+                        }
+                    })();
+                } else if (act === "save") {
+                    const disciplina = document.getElementById("inp-turma-disc")?.value.trim();
+                    const alunos = Number(document.getElementById("inp-turma-alunos")?.value);
+                    const cursosMarcados = [...document.querySelectorAll('input[name="inp-turma-cursos"]:checked')].map((el) => el.value);
+                    const cursoStr = cursosMarcados.join(", ");
+                    const periodoStr = cursosMarcados
+                        .map((c) => {
+                            const per = document.getElementById(`inp-turma-periodo-${c}`)?.value || "Eletiva";
+                            return `${per} ${c}`;
+                        })
+                        .join(" / ");
+                    const novoProf = document.getElementById("inp-turma-prof")?.value || "";
+                    const novoAmbiente = document.getElementById("inp-turma-amb")?.value || "Sala";
+                    const exigeLab = novoAmbiente === "Laboratório";
+                    const permitirMudarFormato = Boolean(document.getElementById("inp-turma-formato")?.checked);
+
                     if (!disciplina || !Number.isInteger(alunos) || alunos <= 0) {
-                        mostrarToast('Informe uma disciplina e uma quantidade positiva de estudantes.');
+                        mostrarToast("Informe uma disciplina e uma quantidade positiva de estudantes.");
                         return;
                     }
-                    const novoProf = document.getElementById("inp-turma-prof").value;
+                    if (!cursoStr) {
+                        mostrarToast("Selecione ao menos um curso atendido (CC, EC ou IA).");
+                        return;
+                    }
+
+                    if (appState.turmas.criandoNovo) {
+                        const codigo = document.getElementById("inp-turma-codigo")?.value.trim().toUpperCase();
+                        const codigoTurma = document.getElementById("inp-turma-codturma")?.value.trim() || "01";
+                        const horario = document.getElementById("inp-turma-horario")?.value.trim() || "";
+                        if (!codigo) {
+                            mostrarToast("Informe o código da disciplina (ex.: COMP399).");
+                            return;
+                        }
+                        (async () => {
+                            try {
+                                const criada = await SATIC_DATA.criarTurma(appState.dados, {
+                                    codigo,
+                                    disciplina,
+                                    codigoTurma,
+                                    curso: cursoStr,
+                                    periodo: periodoStr,
+                                    professoresIds: novoProf ? [novoProf] : [],
+                                    alunos,
+                                    exigeLaboratorio: exigeLab,
+                                    horario,
+                                    permitirMudarFormato,
+                                });
+                                appState.turmas.criandoNovo = false;
+                                appState.turmas.modoEdicao = false;
+                                appState.turmas.turmaSelecionadaId = criada.id;
+                                renderizarTudo();
+                                mostrarToast(`Turma ${criada.codigo}-${criada.turma} criada no banco de dados.`);
+                            } catch (err) {
+                                mostrarToast(`Erro ao criar turma: ${err.message || "falha na API"}`);
+                            }
+                        })();
+                        return;
+                    }
+
+                    if (!turma) return;
+                    const novoHorario = (document.getElementById("inp-turma-horario")?.value || "").trim().toUpperCase().replace(/\s+/g, " ");
+                    if (novoHorario) {
+                        try {
+                            window.SATIC_DATA.dominio().horario.obterConjuntoSlots(novoHorario);
+                        } catch (err) {
+                            mostrarToast(`Horário SIGAA inválido: ${err.message}`);
+                            return;
+                        }
+                    }
                     const profAntigo = turma.professor;
                     const novosProfs = novoProf
                         ? [novoProf, ...(turma.professores || []).filter((id) => id !== novoProf && id !== profAntigo)]
                         : [];
-                    const novoAmbiente = document.getElementById("inp-turma-amb").value;
-                    const exigeLab = novoAmbiente === "Laboratório";
-                    const permitirMudarFormato = Boolean(document.getElementById("inp-turma-formato")?.checked);
 
                     (async () => {
                         try {
@@ -2377,6 +3249,9 @@
                                     professoresIds: novosProfs,
                                     alunos,
                                     exigeLaboratorio: exigeLab,
+                                    curso: cursoStr,
+                                    periodo: periodoStr,
+                                    ...(novoHorario ? { horario: novoHorario } : {}),
                                 });
                                 if (Boolean(turma.permitirMudarFormato) !== permitirMudarFormato) {
                                     await SATIC_DATA.salvarConfigMotorTurma(appState.dados, turma.apiId, permitirMudarFormato);
@@ -2385,12 +3260,18 @@
                                 turma.permitirMudarFormato = permitirMudarFormato;
                             }
                             turma.disciplina = disciplina;
+                            turma.curso = cursoStr;
+                            turma.periodo = periodoStr;
                             turma.professor = novoProf;
                             turma.professores = novosProfs;
                             turma.alunos = alunos;
                             turma.vagas = Math.max(turma.vagas || 0, alunos);
                             turma.ambienteExigido = novoAmbiente;
                             turma.exigeLaboratorio = exigeLab;
+                            if (novoHorario && novoHorario !== turma.horario) {
+                                turma.horarioPreGrade = novoHorario;
+                                moverTurma(appState.dados, turma, { horario: novoHorario });
+                            }
                             turma._editadaLocal = turma.apiId == null;
                             // Mantém coerência de nome/laboratório nas demais turmas da mesma disciplina
                             for (const outra of appState.dados.turmas) {
@@ -2417,10 +3298,81 @@
                 return;
             }
 
+            const profDrawerBtn = e.target.closest("[data-prof-drawer]");
+            if (profDrawerBtn) {
+                const act = profDrawerBtn.getAttribute("data-prof-drawer");
+                if (act === "new") {
+                    appState.professores.professorSelecionadoId = null;
+                    appState.professores.slotSelecionado = null;
+                    appState.professores.modoEdicao = false;
+                    appState.professores.criandoNovo = true;
+                    renderizarProfessores();
+                } else if (act === "edit") {
+                    appState.professores.modoEdicao = true;
+                    appState.professores.criandoNovo = false;
+                    renderizarDrawerProfessor();
+                } else if (act === "cancel") {
+                    appState.professores.criandoNovo = false;
+                    appState.professores.modoEdicao = false;
+                    renderizarProfessores();
+                } else if (act === "save") {
+                    const nome = document.getElementById("inp-prof-nome")?.value.trim();
+                    const siape = document.getElementById("inp-prof-siape")?.value.trim();
+                    const regime = document.getElementById("inp-prof-regime")?.value || "DE";
+                    const cargaMax = Number(document.getElementById("inp-prof-carga")?.value || 16);
+                    if (!nome || !siape) {
+                        mostrarToast("Informe o nome completo e a matrícula SIAPE do docente.");
+                        return;
+                    }
+                    if (appState.professores.modoEdicao && !appState.professores.criandoNovo) {
+                        const prof = appState.dados.professores.find((p) => p.id === appState.professores.professorSelecionadoId);
+                        if (!prof) return;
+                        (async () => {
+                            try {
+                                const atualizado = await SATIC_DATA.atualizarProfessor(prof.siape, {
+                                    nome,
+                                    regime,
+                                    cargaMax,
+                                });
+                                prof.nome = atualizado?.nomeFormatado || nome;
+                                prof.regime = atualizado?.regime || regime;
+                                prof.cargaMax = atualizado?.cargaMax ?? cargaMax;
+                                appState.professores.modoEdicao = false;
+                                renderizarTudo();
+                                mostrarToast(`Dados de ${prof.nome} salvos no banco de dados.`);
+                            } catch (err) {
+                                mostrarToast(`Erro ao atualizar docente: ${err.message || "falha na API"}`);
+                            }
+                        })();
+                    } else {
+                        (async () => {
+                            try {
+                                const novo = await SATIC_DATA.criarProfessor(appState.dados, {
+                                    siape,
+                                    nome,
+                                    regime,
+                                    cargaMax,
+                                });
+                                appState.professores.criandoNovo = false;
+                                appState.professores.modoEdicao = false;
+                                appState.professores.professorSelecionadoId = novo.id;
+                                renderizarTudo();
+                                mostrarToast(`Docente ${novo.nome} cadastrado no banco de dados.`);
+                            } catch (err) {
+                                mostrarToast(`Erro ao cadastrar docente: ${err.message || "falha na API"}`);
+                            }
+                        })();
+                    }
+                }
+                return;
+            }
+
             const rowProf = e.target.closest("[data-row-professor]");
             if (rowProf) {
                 appState.professores.professorSelecionadoId = rowProf.getAttribute("data-row-professor");
                 appState.professores.slotSelecionado = null;
+                appState.professores.modoEdicao = false;
+                appState.professores.criandoNovo = false;
                 renderizarProfessores();
                 return;
             }
@@ -2463,6 +3415,8 @@
             const closeProfDrawer = e.target.closest("[data-prof-drawer-close]");
             if (closeProfDrawer) {
                 appState.professores.professorSelecionadoId = null;
+                appState.professores.modoEdicao = false;
+                appState.professores.criandoNovo = false;
                 renderizarProfessores();
                 return;
             }
@@ -2496,6 +3450,8 @@
                     navegarPara(cmd.replace("nav:", ""));
                 } else if (cmd === "action:gerar-grade") {
                     abrirModalGerarGrade();
+                } else if (cmd === "action:zerar-grade") {
+                    zerarGrade();
                 } else if (cmd === "action:reload-server") {
                     recarregarDoServidor();
                 } else if (cmd.startsWith("turma:")) {
@@ -2515,12 +3471,14 @@
 
             const exportItem = e.target.closest("[data-export-type]");
             if (exportItem) {
-                const tipoExp = exportItem.getAttribute("data-export-type");
+                const tipoExp = exportItem.getAttribute("data-export-type") || "";
                 document.querySelectorAll(".dropdown-menu.is-open").forEach((m) => m.classList.remove("is-open"));
-                if (tipoExp.includes('CSV')) exportarCSV();
-                else if (tipoExp.includes('ICS')) exportarICS();
-                else if (tipoExp.includes('PDF') && !tipoExp.includes('professor')) imprimirGrade();
-                else mostrarToast(`Exportação ${tipoExp}: pendente / ainda não implementada nesta versão.`);
+                if (tipoExp === "Grade oficial (PDF)") imprimirGradeOficial();
+                else if (tipoExp === "Grade por professor (PDF)") imprimirGradePorProfessor();
+                else if (tipoExp === "Planilha SIAP (XLSX)") exportarXLSX();
+                else if (tipoExp === "Ocupação de salas (CSV)") exportarCSV();
+                else if (tipoExp === "Agenda (ICS)") exportarICS();
+                else mostrarToast(`Exportação ${tipoExp} não reconhecida.`);
                 return;
             }
 
@@ -2548,14 +3506,18 @@
                 const id = unalloc.getAttribute("data-unallocated-id");
                 appState.dados.movimento = { turmaId: id, diaOrigem: null };
                 appState.matriz.turmaEmMovimentoId = id;
-                appState.matriz.turmaSelecionadaId = id;
+                appState.matriz.turmaSelecionadaId = null;
+                appState.matriz.diaSelecionado = null;
+                appState.matriz.modoEdicaoDrawer = false;
                 e.dataTransfer.setData("text/plain", id);
                 atualizarDestinosMovimento();
             } else if (block) {
                 const id = block.getAttribute("data-event-turma");
                 appState.dados.movimento = { turmaId: id, diaOrigem: block.getAttribute("data-event-dia") || null };
                 appState.matriz.turmaEmMovimentoId = id;
-                appState.matriz.turmaSelecionadaId = id;
+                appState.matriz.turmaSelecionadaId = null;
+                appState.matriz.diaSelecionado = null;
+                appState.matriz.modoEdicaoDrawer = false;
                 e.dataTransfer.setData("text/plain", id);
                 atualizarDestinosMovimento();
             }
@@ -2577,6 +3539,7 @@
         });
 
         document.addEventListener("dragend", () => {
+            ultimoDragEndTs = Date.now();
             document.querySelectorAll("td.is-drag-over").forEach((c) => c.classList.remove("is-drag-over"));
             if (appState.matriz.turmaEmMovimentoId) {
                 cancelarMovimentoMatriz();
@@ -2601,6 +3564,9 @@
             if (e.target.id === "matrix-search") {
                 appState.matriz.busca = e.target.value;
                 renderizarMatriz();
+            } else if (e.target.id === "unallocated-search") {
+                appState.matriz.buscaNaoAlocadas = e.target.value;
+                renderizarMatriz();
             } else if (e.target.id === "espacos-search") {
                 appState.espacos.busca = e.target.value;
                 renderizarEspacos();
@@ -2618,6 +3584,11 @@
         document.addEventListener("change", (e) => {
             if (e.target.id === "matrix-filter-curso") {
                 appState.matriz.curso = e.target.value;
+                renderizarMatriz();
+            } else if (e.target.id === "unallocated-sort-col") {
+                const novaCol = e.target.value;
+                appState.matriz.ordemNaoAlocadasCol = novaCol;
+                appState.matriz.ordemNaoAlocadasDir = novaCol === "alunos" ? "desc" : "asc";
                 renderizarMatriz();
             } else if (e.target.id === "matrix-filter-periodo") {
                 appState.matriz.periodo = e.target.value;
@@ -2637,10 +3608,78 @@
             } else if (e.target.id === "turmas-filter-ambiente") {
                 appState.turmas.ambiente = e.target.value;
                 renderizarTurmas();
+            } else if (e.target.name === "inp-turma-cursos") {
+                const selectPer = document.getElementById(`inp-turma-periodo-${e.target.value}`);
+                if (selectPer) selectPer.disabled = !e.target.checked;
+            }
+        });
+
+        let estadoResize = null;
+        document.addEventListener("pointerdown", (e) => {
+            const handle = e.target.closest("[data-drawer-resizer]");
+            if (!handle || e.button !== 0) return;
+            e.preventDefault();
+            const modo = handle.getAttribute("data-drawer-resizer");
+            const container = modo === "triage" ? handle.closest(".triage-split") : handle.closest(".context-drawer");
+            if (!container) return;
+            estadoResize = { handle, modo, container };
+            handle.classList.add("is-dragging");
+            document.body.classList.add("is-resizing-drawer");
+            if (typeof handle.setPointerCapture === "function") {
+                try {
+                    handle.setPointerCapture(e.pointerId);
+                } catch (_) { /* ignore */ }
+            }
+        });
+
+        document.addEventListener("pointermove", (e) => {
+            if (!estadoResize) return;
+            const { modo, container } = estadoResize;
+            if (modo === "triage") {
+                const rect = container.getBoundingClientRect();
+                const minEsq = 260;
+                const maxEsq = Math.max(minEsq, Math.floor(rect.width - 320));
+                const novaEsq = Math.max(minEsq, Math.min(maxEsq, Math.round(e.clientX - rect.left - 8)));
+                document.documentElement.style.setProperty("--triage-left-width", `${novaEsq}px`);
+            } else {
+                const rect = container.getBoundingClientRect();
+                const minLargura = 280;
+                const maxLargura = Math.max(minLargura, Math.min(760, Math.floor(window.innerWidth * 0.62)));
+                const novaLargura = Math.max(minLargura, Math.min(maxLargura, Math.round(rect.right - e.clientX)));
+                document.documentElement.style.setProperty("--drawer-width", `${novaLargura}px`);
+            }
+        });
+
+        const encerrarResizeDrawer = () => {
+            if (!estadoResize) return;
+            estadoResize.handle.classList.remove("is-dragging");
+            document.body.classList.remove("is-resizing-drawer");
+            estadoResize = null;
+        };
+        document.addEventListener("pointerup", encerrarResizeDrawer);
+        document.addEventListener("pointercancel", encerrarResizeDrawer);
+
+        document.addEventListener("dblclick", (e) => {
+            const handle = e.target.closest("[data-drawer-resizer]");
+            if (!handle) return;
+            const modo = handle.getAttribute("data-drawer-resizer");
+            if (modo === "triage") {
+                document.documentElement.style.removeProperty("--triage-left-width");
+            } else {
+                document.documentElement.style.removeProperty("--drawer-width");
             }
         });
 
         document.addEventListener("keydown", (e) => {
+            if (e.key === "Escape") {
+                const listbox = document.getElementById("edit-alloc-sala-listbox");
+                if (listbox && !listbox.hidden) {
+                    e.preventDefault();
+                    fecharDropdownEspacoDrawer();
+                    document.getElementById("edit-alloc-sala-trigger")?.focus();
+                    return;
+                }
+            }
             const modalAberto = document.querySelector('.modal-backdrop.is-open');
             if (e.key === 'Tab' && modalAberto) {
                 const campos = [...modalAberto.querySelectorAll('button:not(:disabled), input, select, [tabindex="0"]')].filter((el) => el.getClientRects().length);
@@ -2677,9 +3716,12 @@
                 } else {
                     appState.matriz.turmaSelecionadaId = null;
                     appState.turmas.turmaSelecionadaId = null;
+                    appState.turmas.criandoNovo = false;
+                    appState.turmas.modoEdicao = false;
                     appState.espacos.espacoSelecionadoId = null;
                     appState.espacos.criandoNovo = false;
                     appState.professores.professorSelecionadoId = null;
+                    appState.professores.criandoNovo = false;
                     renderizarTudo();
                 }
             }
@@ -2694,6 +3736,9 @@
         if (!viabilidade.valido) {
             mostrarToast(`Slot indisponível: ${viabilidade.motivo}`);
             appState.matriz.turmaEmMovimentoId = null;
+            appState.matriz.turmaSelecionadaId = null;
+            appState.matriz.diaSelecionado = null;
+            appState.matriz.modoEdicaoDrawer = false;
             appState.dados.movimento = null;
             renderizarMatriz();
             return;
@@ -2703,7 +3748,9 @@
         appState.dados.movimento = null;
 
         appState.matriz.turmaEmMovimentoId = null;
-        appState.matriz.turmaSelecionadaId = turma.id;
+        appState.matriz.turmaSelecionadaId = null;
+        appState.matriz.diaSelecionado = null;
+        appState.matriz.modoEdicaoDrawer = false;
         renderizarTudo();
         mostrarToast(`${turma.codigo}: ${rotuloHorario(turma)} · ${nomeEspaco(viabilidade.salaSugerida)}${viabilidade.origemSala === "sugerida" ? " (sala sugerida)" : ""} — no rascunho.`);
     }
@@ -2931,12 +3978,12 @@
     }
 
     function exportarICS() {
-        const { inicio, fim } = lerDatasSemestre();
-        if (!inicio || !fim || fim < inicio) {
-            mostrarToast("Defina o início e o fim das aulas em Configurações para exportar o ICS.");
-            navegarPara("tela-configuracoes");
-            return;
-        }
+        const salvas = lerDatasSemestre();
+        const datasValidas = Boolean(salvas.inicio && salvas.fim && salvas.fim >= salvas.inicio);
+        const padrao = EXPORTERS.datasPadraoSemestre(appState.dados.semestre);
+        const inicio = datasValidas ? salvas.inicio : padrao.inicio;
+        const fim = datasValidas ? salvas.fim : padrao.fim;
+
         const { conteudo, eventos } = HELPERS.gerarConteudoICS({
             semestre: appState.dados.semestre,
             inicio,
@@ -2945,23 +3992,51 @@
             espacos: appState.dados.espacos,
             dominio: window.SATIC_DATA.dominio(),
         });
-        const url = URL.createObjectURL(new Blob([conteudo], { type: "text/calendar;charset=utf-8" }));
-        const link = document.createElement("a");
-        link.href = url;
-        link.download = `satic-${appState.dados.semestre}.ics`;
-        link.click();
-        setTimeout(() => URL.revokeObjectURL(url), 1000);
-        mostrarToast(`Agenda exportada (${eventos} eventos semanais). Importe no Google Agenda.`);
+        baixarArquivo(conteudo, "text/calendar;charset=utf-8", `satic-${appState.dados.semestre}.ics`);
+        const sufixoPadrao = datasValidas ? "" : ` (usando período padrão ${inicio} a ${fim}; ajuste em Configurações se desejar)`;
+        mostrarToast(`Agenda exportada (${eventos} eventos semanais)${sufixoPadrao}.`);
     }
 
-    /** PDF pela impressão do navegador ("Salvar como PDF"): imprime a grade como está filtrada. */
-    function imprimirGrade() {
-        navegarPara("tela-matriz");
-        const tela = document.getElementById("tela-matriz");
-        tela.classList.add("print-target");
-        const limpar = () => { tela.classList.remove("print-target"); window.removeEventListener("afterprint", limpar); };
+    function imprimirDocumentoHtml(html, tituloDocumento) {
+        const printRoot = document.getElementById("satic-print-root");
+        if (!printRoot) return;
+        const tituloOriginal = document.title;
+        printRoot.innerHTML = html;
+        if (tituloDocumento) document.title = tituloDocumento;
+
+        const limpar = () => {
+            document.title = tituloOriginal;
+            printRoot.innerHTML = "";
+            window.removeEventListener("afterprint", limpar);
+        };
         window.addEventListener("afterprint", limpar);
-        setTimeout(() => window.print(), 50);
+        setTimeout(() => window.print(), 60);
+    }
+
+    /** PDF pela impressão do navegador ("Salvar como PDF"): Grade oficial por turno + quadro geral. */
+    function imprimirGradeOficial() {
+        const html = EXPORTERS.gerarHtmlGradeOficialPDF({
+            semestre: appState.dados.semestre,
+            publicada: appState.dados.publicada,
+            turmas: appState.dados.turmas,
+            espacos: appState.dados.espacos,
+            conflitos: obterConflitosConsolidados(appState.dados),
+            dominio: window.SATIC_DATA.dominio(),
+        });
+        imprimirDocumentoHtml(html, `SATIC - Grade Oficial ${appState.dados.semestre}`);
+    }
+
+    /** PDF pela impressão do navegador ("Salvar como PDF"): Resumo de carga + grade por professor. */
+    function imprimirGradePorProfessor() {
+        const html = EXPORTERS.gerarHtmlGradeProfessoresPDF({
+            semestre: appState.dados.semestre,
+            publicada: appState.dados.publicada,
+            turmas: appState.dados.turmas,
+            professores: appState.dados.professores,
+            espacos: appState.dados.espacos,
+            dominio: window.SATIC_DATA.dominio(),
+        });
+        imprimirDocumentoHtml(html, `SATIC - Grade por Professor ${appState.dados.semestre}`);
     }
 
     function configurarEventosIntegracao() {
@@ -2982,10 +4057,17 @@
         });
 
         const { inicio, fim } = lerDatasSemestre();
+        const datasPadrao = EXPORTERS.datasPadraoSemestre(appState.dados.semestre);
         const inpInicio = document.getElementById("cfg-inicio-semestre");
         const inpFim = document.getElementById("cfg-fim-semestre");
-        if (inpInicio) inpInicio.value = inicio;
-        if (inpFim) inpFim.value = fim;
+        if (inpInicio) {
+            inpInicio.placeholder = datasPadrao.inicio;
+            inpInicio.value = inicio || datasPadrao.inicio;
+        }
+        if (inpFim) {
+            inpFim.placeholder = datasPadrao.fim;
+            inpFim.value = fim || datasPadrao.fim;
+        }
         document.addEventListener("change", (e) => {
             const chave = e.target.id === "cfg-inicio-semestre" ? "satic.semestre.inicio" : e.target.id === "cfg-fim-semestre" ? "satic.semestre.fim" : null;
             if (!chave) return;

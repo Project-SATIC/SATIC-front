@@ -3,7 +3,8 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>SATIC — Sistema de Alocação de Turmas · IC/UFAL</title>
+    <title>SATIC - Sistema de Alocação de Turmas · IC/UFAL</title>
+    <link rel="icon" type="image/png" href="favicon.png">
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,400;0,9..40,500;0,9..40,600&family=IBM+Plex+Mono:wght@400;500&family=Plus+Jakarta+Sans:wght@600;700&display=swap" rel="stylesheet">
@@ -20,7 +21,6 @@
             <div class="app-topbar-left">
                 <div class="brand-lockup">
                     <span class="brand-wordmark">SATIC</span>
-                    <span class="brand-unit">IC · UFAL</span>
                 </div>
                 <span class="topbar-sep" aria-hidden="true"></span>
                 <button type="button" class="semester-chip" data-open-cmd="true" title="Semestre ativo · Abrir busca e comandos">
@@ -47,13 +47,20 @@
                 </div>
                 <button type="button" class="btn btn-primary" data-open-generator="true">Gerar grade</button>
                 <div class="dropdown-wrapper">
-                    <button type="button" class="topbar-more-btn" data-dropdown-toggle="global-more-menu" aria-haspopup="menu" aria-label="Publicar e Configurações">Mais</button>
+                    <button type="button" class="topbar-more-btn" data-dropdown-toggle="global-more-menu" aria-haspopup="menu" aria-label="Menu de opções (Publicar e Configurações)" title="Mais opções">
+                        <svg class="topbar-menu-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                            <line x1="4" y1="6" x2="20" y2="6"/>
+                            <line x1="4" y1="12" x2="20" y2="12"/>
+                            <line x1="4" y1="18" x2="20" y2="18"/>
+                        </svg>
+                    </button>
                     <div id="global-more-menu" class="dropdown-menu" role="menu">
                         <button type="button" class="dropdown-item" data-nav-target="tela-conflitos" data-nav-pub="true" role="menuitem">Publicar</button>
                         <button type="button" class="dropdown-item" data-nav-target="tela-configuracoes" role="menuitem">Configurações</button>
                         <div class="dropdown-divider" role="separator"></div>
                         <button type="button" class="dropdown-item" data-nav-target="tela-painel" role="menuitem">Visão geral</button>
                         <button type="button" class="dropdown-item" data-open-cmd="true" role="menuitem">Comandos rápidos</button>
+                        <button type="button" class="dropdown-item" data-clear-grid="true" role="menuitem">Zerar grade</button>
                         <button type="button" class="dropdown-item" data-reload-server="true" role="menuitem">Recarregar do servidor</button>
                     </div>
                 </div>
@@ -137,6 +144,16 @@
                                         <label class="form-label" for="matrix-filter-periodo">Período</label>
                                         <select id="matrix-filter-periodo" class="control-select">
                                             <option value="todos">Todos os períodos</option>
+                                            <option value="1º">1º Período</option>
+                                            <option value="2º">2º Período</option>
+                                            <option value="3º">3º Período</option>
+                                            <option value="4º">4º Período</option>
+                                            <option value="5º">5º Período</option>
+                                            <option value="6º">6º Período</option>
+                                            <option value="7º">7º Período</option>
+                                            <option value="8º">8º Período</option>
+                                            <option value="9º">9º Período</option>
+                                            <option value="10º">10º Período</option>
                                             <option value="Eletiva">Eletivas</option>
                                         </select>
                                     </div>
@@ -161,6 +178,12 @@
                         </div>
 
                         <div class="grade-toolbar-right">
+                            <button type="button" id="matrix-toggle-expand-all" class="filters-trigger-btn" data-toggle-expand-all="true" title="Expandir ou retrair todos os cards da grade">
+                                <span>Expandir turmas</span>
+                            </button>
+                            <button type="button" id="matrix-clear-grid" class="filters-trigger-btn" data-clear-grid="true" title="Desalocar todas as turmas da grade para recomeçar">
+                                <span>Zerar grade</span>
+                            </button>
                             <span id="matrix-summary-count" class="grade-summary-count"><span class="mono-num">15/18</span> alocadas</span>
                             <div id="matrix-moving-inline" class="grade-moving-inline" hidden>
                                 <span id="matrix-moving-text">Movendo turma</span>
@@ -182,6 +205,41 @@
                             </div>
                             <button type="button" class="unallocated-collapse-btn" data-toggle-unallocated="true">Recolher</button>
                         </div>
+                        <div class="unallocated-controls" aria-label="Filtros e ordenação de não alocadas">
+                            <input
+                                type="search"
+                                id="unallocated-search"
+                                class="control-input unallocated-search-input"
+                                placeholder="Filtrar fila por código, nome ou prof..."
+                                aria-label="Filtrar fila de não alocadas"
+                            >
+                            <div class="unallocated-filter-pills" role="group" aria-label="Filtro rápido da fila">
+                                <button type="button" class="unalloc-pill-btn is-active" data-unalloc-filter="todos">Todas</button>
+                                <button type="button" class="unalloc-pill-btn" data-unalloc-filter="CC">CC</button>
+                                <button type="button" class="unalloc-pill-btn" data-unalloc-filter="EC">EC</button>
+                                <button type="button" class="unalloc-pill-btn" data-unalloc-filter="IA">IA</button>
+                                <button type="button" class="unalloc-pill-btn" data-unalloc-filter="Lab">Lab</button>
+                            </div>
+                            <div class="unallocated-sort-row">
+                                <label class="unallocated-sort-label" for="unallocated-sort-col">Ordenar:</label>
+                                <select id="unallocated-sort-col" class="control-select unallocated-sort-select" aria-label="Critério de ordenação da fila">
+                                    <option value="codigo">Código</option>
+                                    <option value="disciplina">Disciplina</option>
+                                    <option value="alunos">Alunos</option>
+                                    <option value="professor">Professor</option>
+                                    <option value="ambiente">Ambiente</option>
+                                </select>
+                                <button
+                                    type="button"
+                                    id="unallocated-sort-dir"
+                                    class="unallocated-sort-dir-btn"
+                                    data-unalloc-sort-dir="true"
+                                    title="Inverter direção da ordenação"
+                                >
+                                    A→Z ▲
+                                </button>
+                            </div>
+                        </div>
                         <div id="matrix-unallocated-list" class="unallocated-list">
                             <!-- Renderizado via js/app.js -->
                         </div>
@@ -199,7 +257,12 @@
                                         <th scope="col">QUA</th>
                                         <th scope="col">QUI</th>
                                         <th scope="col">SEX</th>
-                                        <th scope="col">SAB</th>
+                                        <th scope="col" id="th-col-sab" class="th-sab-col">
+                                            <button type="button" class="sab-toggle-btn" data-toggle-sabado="true" title="Expandir ou recolher coluna de Sábado">
+                                                <span>SAB</span>
+                                                <span id="sab-toggle-icon" aria-hidden="true">▸</span>
+                                            </button>
+                                        </th>
                                     </tr>
                                 </thead>
                                 <tbody id="matrix-schedule-tbody">
@@ -211,6 +274,7 @@
 
                     <!-- Drawer contextual sob demanda da Matriz -->
                     <aside id="drawer-matriz" class="context-drawer" aria-label="Inspeção da turma selecionada">
+                        <div class="drawer-resizer" data-drawer-resizer="drawer" title="Arraste para regular a largura (duplo clique para restaurar)"></div>
                         <div class="drawer-header">
                             <div class="drawer-title-group">
                                 <div id="drawer-matriz-title" class="drawer-title">Programação 3</div>
@@ -273,6 +337,7 @@
 
                     <!-- Coluna direita: inspeção do conflito selecionado, alternativas e publicação -->
                     <div class="triage-detail-col">
+                        <div class="drawer-resizer" data-drawer-resizer="triage" title="Arraste para regular a largura (duplo clique para restaurar)"></div>
                         <div id="triage-detail-content" class="triage-detail-card">
                             <!-- Renderizado via js/app.js -->
                         </div>
@@ -318,6 +383,16 @@
                                         <label class="form-label" for="turmas-filter-periodo">Período</label>
                                         <select id="turmas-filter-periodo" class="control-select">
                                             <option value="todos">Todos os períodos</option>
+                                            <option value="1º">1º Período</option>
+                                            <option value="2º">2º Período</option>
+                                            <option value="3º">3º Período</option>
+                                            <option value="4º">4º Período</option>
+                                            <option value="5º">5º Período</option>
+                                            <option value="6º">6º Período</option>
+                                            <option value="7º">7º Período</option>
+                                            <option value="8º">8º Período</option>
+                                            <option value="9º">9º Período</option>
+                                            <option value="10º">10º Período</option>
                                             <option value="Eletiva">Eletiva</option>
                                         </select>
                                     </div>
@@ -340,6 +415,7 @@
 
                         <div class="screen-toolbar-right">
                             <span class="grade-summary-count"><span id="turmas-total-count" class="mono-num">18</span> turmas</span>
+                            <button type="button" class="btn btn-primary" data-turma-drawer="new">Nova turma</button>
                         </div>
                     </div>
 
@@ -351,14 +427,46 @@
                         <table class="data-table" aria-label="Tabela de turmas ofertadas">
                             <thead>
                                 <tr>
-                                    <th scope="col">Código</th>
-                                    <th scope="col">Disciplina</th>
-                                    <th scope="col">Turma</th>
-                                    <th scope="col">Curso</th>
-                                    <th scope="col">Professor</th>
-                                    <th scope="col">Alunos</th>
-                                    <th scope="col">Ambiente</th>
-                                    <th scope="col">Alocação</th>
+                                    <th scope="col" aria-sort="ascending">
+                                        <button type="button" class="th-sort-btn is-active" data-sort-table="turmas" data-sort-col="codigo" data-sort-default="asc">
+                                            <span>Código</span><span class="th-sort-icon" aria-hidden="true">▲</span>
+                                        </button>
+                                    </th>
+                                    <th scope="col" aria-sort="none">
+                                        <button type="button" class="th-sort-btn" data-sort-table="turmas" data-sort-col="disciplina" data-sort-default="asc">
+                                            <span>Disciplina</span><span class="th-sort-icon" aria-hidden="true">⇅</span>
+                                        </button>
+                                    </th>
+                                    <th scope="col" aria-sort="none">
+                                        <button type="button" class="th-sort-btn" data-sort-table="turmas" data-sort-col="turma" data-sort-default="asc">
+                                            <span>Turma</span><span class="th-sort-icon" aria-hidden="true">⇅</span>
+                                        </button>
+                                    </th>
+                                    <th scope="col" aria-sort="none">
+                                        <button type="button" class="th-sort-btn" data-sort-table="turmas" data-sort-col="curso" data-sort-default="asc">
+                                            <span>Curso</span><span class="th-sort-icon" aria-hidden="true">⇅</span>
+                                        </button>
+                                    </th>
+                                    <th scope="col" aria-sort="none">
+                                        <button type="button" class="th-sort-btn" data-sort-table="turmas" data-sort-col="professor" data-sort-default="asc">
+                                            <span>Professor</span><span class="th-sort-icon" aria-hidden="true">⇅</span>
+                                        </button>
+                                    </th>
+                                    <th scope="col" aria-sort="none">
+                                        <button type="button" class="th-sort-btn" data-sort-table="turmas" data-sort-col="alunos" data-sort-default="desc">
+                                            <span>Alunos</span><span class="th-sort-icon" aria-hidden="true">⇅</span>
+                                        </button>
+                                    </th>
+                                    <th scope="col" aria-sort="none">
+                                        <button type="button" class="th-sort-btn" data-sort-table="turmas" data-sort-col="ambiente" data-sort-default="asc">
+                                            <span>Ambiente</span><span class="th-sort-icon" aria-hidden="true">⇅</span>
+                                        </button>
+                                    </th>
+                                    <th scope="col" aria-sort="none">
+                                        <button type="button" class="th-sort-btn" data-sort-table="turmas" data-sort-col="alocacao" data-sort-default="asc">
+                                            <span>Alocação</span><span class="th-sort-icon" aria-hidden="true">⇅</span>
+                                        </button>
+                                    </th>
                                 </tr>
                             </thead>
                             <tbody id="turmas-tbody">
@@ -368,6 +476,7 @@
                     </div>
 
                     <aside id="drawer-turmas" class="context-drawer" aria-label="Detalhes da turma">
+                        <div class="drawer-resizer" data-drawer-resizer="drawer" title="Arraste para regular a largura (duplo clique para restaurar)"></div>
                         <div class="drawer-header">
                             <div class="drawer-title-group">
                                 <div id="drawer-turmas-title" class="drawer-title">Turma</div>
@@ -408,6 +517,7 @@
 
                         <div class="screen-toolbar-right">
                             <span id="professores-total-count" class="grade-summary-count"><span class="mono-num">8</span> docentes</span>
+                            <button type="button" class="btn btn-primary" data-prof-drawer="new">Novo docente</button>
                         </div>
                     </div>
                 </div>
@@ -417,12 +527,36 @@
                         <table class="data-table" aria-label="Tabela de professores">
                             <thead>
                                 <tr>
-                                    <th scope="col">Professor</th>
-                                    <th scope="col">SIAPE</th>
-                                    <th scope="col">Regime</th>
-                                    <th scope="col">Carga</th>
-                                    <th scope="col">Turmas</th>
-                                    <th scope="col">Status</th>
+                                    <th scope="col" aria-sort="ascending">
+                                        <button type="button" class="th-sort-btn is-active" data-sort-table="professores" data-sort-col="nome" data-sort-default="asc">
+                                            <span>Professor</span><span class="th-sort-icon" aria-hidden="true">▲</span>
+                                        </button>
+                                    </th>
+                                    <th scope="col" aria-sort="none">
+                                        <button type="button" class="th-sort-btn" data-sort-table="professores" data-sort-col="siape" data-sort-default="asc">
+                                            <span>SIAPE</span><span class="th-sort-icon" aria-hidden="true">⇅</span>
+                                        </button>
+                                    </th>
+                                    <th scope="col" aria-sort="none">
+                                        <button type="button" class="th-sort-btn" data-sort-table="professores" data-sort-col="regime" data-sort-default="asc">
+                                            <span>Regime</span><span class="th-sort-icon" aria-hidden="true">⇅</span>
+                                        </button>
+                                    </th>
+                                    <th scope="col" aria-sort="none">
+                                        <button type="button" class="th-sort-btn" data-sort-table="professores" data-sort-col="carga" data-sort-default="desc">
+                                            <span>Carga</span><span class="th-sort-icon" aria-hidden="true">⇅</span>
+                                        </button>
+                                    </th>
+                                    <th scope="col" aria-sort="none">
+                                        <button type="button" class="th-sort-btn" data-sort-table="professores" data-sort-col="turmas" data-sort-default="desc">
+                                            <span>Turmas</span><span class="th-sort-icon" aria-hidden="true">⇅</span>
+                                        </button>
+                                    </th>
+                                    <th scope="col" aria-sort="none">
+                                        <button type="button" class="th-sort-btn" data-sort-table="professores" data-sort-col="status" data-sort-default="asc">
+                                            <span>Status</span><span class="th-sort-icon" aria-hidden="true">⇅</span>
+                                        </button>
+                                    </th>
                                 </tr>
                             </thead>
                             <tbody id="professores-tbody">
@@ -432,6 +566,7 @@
                     </div>
 
                     <aside id="drawer-professores" class="context-drawer is-open" aria-label="Disponibilidade semanal do docente">
+                        <div class="drawer-resizer" data-drawer-resizer="drawer" title="Arraste para regular a largura (duplo clique para restaurar)"></div>
                         <div class="drawer-header">
                             <div class="drawer-title-group">
                                 <div id="drawer-professores-title" class="drawer-title">Professor</div>
@@ -444,6 +579,7 @@
                         <div id="drawer-professores-body" class="drawer-body">
                             <!-- Renderizado via js/app.js -->
                         </div>
+                        <div id="drawer-professores-footer" class="drawer-footer"></div>
                     </aside>
                 </div>
             </section>
@@ -485,11 +621,31 @@
                         <table class="data-table" aria-label="Inventário de espaços físicos">
                             <thead>
                                 <tr>
-                                    <th scope="col">Espaço</th>
-                                    <th scope="col">Tipo</th>
-                                    <th scope="col">Capacidade</th>
-                                    <th scope="col">Equipamentos</th>
-                                    <th scope="col">Status</th>
+                                    <th scope="col" aria-sort="ascending">
+                                        <button type="button" class="th-sort-btn is-active" data-sort-table="espacos" data-sort-col="espaco" data-sort-default="asc">
+                                            <span>Espaço</span><span class="th-sort-icon" aria-hidden="true">▲</span>
+                                        </button>
+                                    </th>
+                                    <th scope="col" aria-sort="none">
+                                        <button type="button" class="th-sort-btn" data-sort-table="espacos" data-sort-col="tipo" data-sort-default="asc">
+                                            <span>Tipo</span><span class="th-sort-icon" aria-hidden="true">⇅</span>
+                                        </button>
+                                    </th>
+                                    <th scope="col" aria-sort="none">
+                                        <button type="button" class="th-sort-btn" data-sort-table="espacos" data-sort-col="capacidade" data-sort-default="desc">
+                                            <span>Capacidade</span><span class="th-sort-icon" aria-hidden="true">⇅</span>
+                                        </button>
+                                    </th>
+                                    <th scope="col" aria-sort="none">
+                                        <button type="button" class="th-sort-btn" data-sort-table="espacos" data-sort-col="equipamentos" data-sort-default="desc">
+                                            <span>Equipamentos</span><span class="th-sort-icon" aria-hidden="true">⇅</span>
+                                        </button>
+                                    </th>
+                                    <th scope="col" aria-sort="none">
+                                        <button type="button" class="th-sort-btn" data-sort-table="espacos" data-sort-col="status" data-sort-default="asc">
+                                            <span>Status</span><span class="th-sort-icon" aria-hidden="true">⇅</span>
+                                        </button>
+                                    </th>
                                 </tr>
                             </thead>
                             <tbody id="espacos-tbody">
@@ -499,6 +655,7 @@
                     </div>
 
                     <aside id="drawer-espacos" class="context-drawer" aria-label="Inspeção do espaço físico">
+                        <div class="drawer-resizer" data-drawer-resizer="drawer" title="Arraste para regular a largura (duplo clique para restaurar)"></div>
                         <div class="drawer-header">
                             <div class="drawer-title-group">
                                 <div id="drawer-espacos-title" class="drawer-title">Espaço</div>
@@ -529,12 +686,14 @@
                 <div class="view-body">
                     <div class="settings-content">
                         <div class="detail-section"><h2 class="section-heading">Período letivo</h2><div class="detail-grid"><span class="detail-label">Semestre</span><span class="detail-value mono-num">2026.2</span><span class="detail-label">Etapa</span><span class="detail-value">Pós-oferta (secretaria)</span><label class="detail-label" for="cfg-inicio-semestre">Início das aulas</label><input id="cfg-inicio-semestre" class="control-input" type="date"><label class="detail-label" for="cfg-fim-semestre">Fim das aulas</label><input id="cfg-fim-semestre" class="control-input" type="date"></div><p class="cell-muted">As datas são usadas na exportação ICS (eventos semanais até o fim das aulas). Ficam salvas neste navegador.</p></div><div class="detail-section"><h2 class="section-heading">Cursos e turnos</h2><div class="detail-grid"><span class="detail-label">CC</span><span>Ciência da Computação · manhã e tarde (M1–M6, T1–T6)</span><span class="detail-label">EC</span><span>Engenharia de Computação · manhã e tarde</span><span class="detail-label">IA</span><span>Inteligência Artificial · só noite (N1–N4)</span></div></div>
-                        <div class="detail-section"><h2 class="section-heading">Servidor</h2><div class="detail-grid"><span class="detail-label">API</span><span class="detail-value mono-num" id="cfg-api-url">—</span></div><p class="cell-muted">Turmas, salas, docentes e alocações vêm da API do SATIC-back. Mudanças na grade ficam no rascunho até "Confirmar tudo". Para usar outro servidor, abra a página com <span class="mono-num">?api=http://endereço:porta</span>.</p><p class="cell-muted">Ficam só neste navegador (o servidor ainda não guarda): status e cadastro de espaços, disponibilidade "preferencial", dados de professor, publicação da grade e as prioridades do gerador.</p><div><button type="button" class="btn btn-secondary" data-reload-server="true">Recarregar do servidor</button></div></div>
+                        <div class="detail-section"><h2 class="section-heading">Servidor e Persistência (PostgreSQL)</h2><div class="detail-grid"><span class="detail-label">API</span><span class="detail-value mono-num" id="cfg-api-url">—</span></div><p class="cell-muted">Todos os cadastros e estados operacionais — turmas, disciplinas, cursos/períodos, espaços físicos (status, capacidade, PCs, equipamentos), docentes (SIAPE, regime, carga, disponibilidade e preferências), alocações confirmadas e publicação oficial do semestre — são persistidos em banco de dados PostgreSQL via API REST (<span class="mono-num">SATIC-back</span>). Mudanças na grade horária acumulam no rascunho transacional até clicar em "Confirmar tudo".</p><div><button type="button" class="btn btn-secondary" data-reload-server="true">Recarregar do servidor</button></div></div>
                         <div class="detail-section"><h2 class="section-heading">Atalhos</h2><div class="detail-grid"><span class="detail-label mono-num">Ctrl K</span><span>Busca e comandos</span><span class="detail-label mono-num">Esc</span><span>Cancelar alocação ou fechar painel</span><span class="detail-label mono-num">Enter / Espaço</span><span>Selecionar linha ou horário</span></div></div>
                     </div>
                 </div>
             </section>        </main>
     </div>
+
+    <div id="satic-print-root" class="print-root" aria-hidden="true"></div>
 
     <!-- ================================================================
          MODAL DE GERAÇÃO AUTOMÁTICA DE GRADE
@@ -582,6 +741,7 @@
     <script src="js/icons.js"></script>
     <script src="js/data.js"></script>
     <script src="js/helpers.js"></script>
+    <script src="js/exporters.js"></script>
     <script src="js/app.js"></script>
 </body>
 </html>
