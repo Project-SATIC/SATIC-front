@@ -790,7 +790,7 @@
         const linhasSiap = turmas.slice().sort(compararTurmas).map((t) => {
             const esp = espacosPorId.get(t.sala);
             const aulasCount = obterAulasTurma(t, dominio).length || Number(t.aulasSemanais || 0);
-            const situacao = t.status === "DEFINITIVA" ? "Definitiva" : (t.sala ? "Rascunho" : "Não alocada");
+            const situacao = t.status === "DEFINITIVA" ? "Definitiva" : (t.status === "EXTERNA_FIXA" ? "Externa fixa" : (t.sala ? "Rascunho" : "Não alocada"));
             return [
                 t.codigo || "",
                 t.turma || "",

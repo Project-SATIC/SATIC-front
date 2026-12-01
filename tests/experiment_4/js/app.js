@@ -941,7 +941,7 @@
                     >
                         <div class="unallocated-code">
                             <span class="unallocated-code-left">
-                                <span>${t.codigo}</span>
+                                <span>${escapar(t.codigo)}</span>
                                 ${tagAmbiente}
                             </span>
                             ${renderizarBadgesCurso(t.curso, t.periodo, true, t.codigo)}
@@ -1072,7 +1072,7 @@
                             title="${escapar(`${t.codigo} · ${t.disciplina} · ${nomeEspaco(t.sala)} (${isExpanded ? "clique no nome para abrir detalhes ou fora para retrair" : "clique para expandir"})`)}"
                         >
                             <div class="event-top-row ${exigeLabCard ? "has-center-tag" : ""}">
-                                <span class="event-code">${t.codigo}</span>
+                                <span class="event-code">${escapar(t.codigo)}</span>
                                 ${exigeLabCard ? `<span class="event-tag-lab">LAB</span>` : ""}
                                 <span class="course-badges-group">
                                     ${ehExternaFixa ? `<span class="course-badge is-externa" title="Reserva externa fixa de outro instituto">EXTERNA</span>` : ""}
@@ -1667,7 +1667,7 @@
                             ${turmasNaSala
                                 .map(
                                     (t) =>
-                                        `<div><span class="cell-mono">${t.codigo}</span> · ${escapar(t.disciplina)} <span class="cell-muted">(<span class="mono-num">${rotuloHorario(t)}</span>)</span></div>`
+                                        `<div><span class="cell-mono">${escapar(t.codigo)}</span> · ${escapar(t.disciplina)} <span class="cell-muted">(<span class="mono-num">${rotuloHorario(t)}</span>)</span></div>`
                                 )
                                 .join("")}
                         </div>`
@@ -2222,7 +2222,7 @@
         const carga = window.SATIC_DATA.calcularCargaDocente(appState.dados, prof.id);
 
         titleEl.textContent = prof.nome;
-        subEl.innerHTML = `SIAPE <span class="mono-num">${prof.siape}</span> · ${prof.regime} · <span class="mono-num">${carga} aulas/sem</span>`;
+        subEl.innerHTML = `SIAPE <span class="mono-num">${escapar(prof.siape)}</span> · ${escapar(prof.regime)} · <span class="mono-num">${carga} aulas/sem</span>`;
 
         const linhasMatrizHtml = SLOTS_INSTITUCIONAIS.map((slot) => {
             const cols = DIAS_SEMANA.map((dia) => {
@@ -2305,7 +2305,7 @@
                         .map(
                             (t) => `
                         <div class="assigned-class-pill">
-                            <span><strong class="cell-mono">${t.codigo}</strong> · ${escapar(t.disciplina)}</span>
+                            <span><strong class="cell-mono">${escapar(t.codigo)}</strong> · ${escapar(t.disciplina)}</span>
                             <span class="cell-muted">${t.slot ? `<span class="mono-num">${rotuloHorario(t)}</span>` : "Sem horário"}</span>
                         </div>`
                         )
@@ -2400,7 +2400,7 @@
 
     function aplicarGradeOtimizada() {
         if (!resultadoGerador) return;
-        if (resultadoGerador.plano) window.SATIC_DATA.aplicarMudancas(appState.dados, resultadoGerador.plano.mudancas);
+        if (resultadoGerador.plano) window.SATIC_DATA.aplicarMudancas(appState.dados, resultadoGerador.plano.mudancas, { status: "RASCUNHO" });
         appState.dados.sugestoes = null;
         appState.matriz.turmaEmMovimentoId = null;
         appState.matriz.turmaSelecionadaId = null;
@@ -2527,7 +2527,7 @@
             movingInlineEl.hidden = !mostrarInlineMoving;
             if (summaryEl) summaryEl.hidden = mostrarInlineMoving;
             if (mostrarInlineMoving) {
-                movingTextEl.innerHTML = `Movendo <span class="mono-num">${turma.codigo}</span>`;
+                movingTextEl.innerHTML = `Movendo <span class="mono-num">${escapar(turma.codigo)}</span>`;
             }
         }
 

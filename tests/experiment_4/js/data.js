@@ -606,7 +606,7 @@ function definirHorario(turma, horario) {
 }
 
 /** Registra (ou desfaz) a mudança da turma no rascunho, comparando com o que está salvo. */
-function registrarRascunho(state, turma) {
+function registrarRascunho(state, turma, status) {
     const orig = state.original ? state.original[turma.id] : null;
     delete state.recusas[turma.id];
     if (orig && orig.sala === turma.sala && orig.horario === turma.horario) {
@@ -617,17 +617,17 @@ function registrarRascunho(state, turma) {
         const esp = state.espacos.find((e) => e.id === turma.sala);
         const salaId = esp && esp.apiId != null ? Number(esp.apiId) : null;
         state.rascunho[turma.id] = salaId != null
-            ? { turmaId: turma.apiId, salaId, horario: turma.horario }
-            : { turmaId: turma.apiId, salaId: null, salaLocalId: turma.sala, horario: turma.horario };
+            ? { turmaId: turma.apiId, salaId, horario: turma.horario, ...(status ? { status } : {}) }
+            : { turmaId: turma.apiId, salaId: null, salaLocalId: turma.sala, horario: turma.horario, ...(status ? { status } : {}) };
     } else {
         state.rascunho[turma.id] = { turmaId: turma.apiId, acao: "remover" };
     }
 }
 
-function moverTurma(state, turma, { sala, horario }) {
+function moverTurma(state, turma, { sala, horario, status }) {
     if (horario !== undefined) definirHorario(turma, horario);
     if (sala !== undefined) turma.sala = sala;
-    registrarRascunho(state, turma);
+    registrarRascunho(state, turma, status);
 }
 
 function contarRascunho(state) {
@@ -961,10 +961,16 @@ async function buscarSugestoes(state, opcoes = {}) {
     return corpo;
 }
 
-function aplicarMudancas(state, mudancas) {
+function aplicarMudancas(state, mudancas, opcoes = {}) {
     for (const m of mudancas) {
         const t = state.turmas.find((x) => x.apiId === m.turmaId);
-        if (t) moverTurma(state, t, { sala: String(m.para.salaId), horario: m.para.horario });
+        if (t) {
+            moverTurma(state, t, {
+                sala: String(m.para.salaId),
+                horario: m.para.horario,
+                ...(opcoes.status ? { status: opcoes.status } : {})
+            });
+        }
     }
 }
 
