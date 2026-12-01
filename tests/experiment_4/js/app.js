@@ -8,6 +8,7 @@
     const { SLOTS_INSTITUCIONAIS, DIAS_SEMANA, criarDadosIniciais, inspecionarTurma, obterConflitosConsolidados, verificarViabilidadeSlot,
         ocupa, blocoDoDia, moverTurma, contarRascunho } = window.SATIC_DATA;
     const HELPERS = window.SATIC_HELPERS;
+    const EXPORTERS = window.SATIC_EXPORTERS;
     const ICONS = window.SATIC_ICONS;
 
     const appState = {
@@ -2556,22 +2557,41 @@
         });
     }
 
-    function exportarCSV() {
-        const linhas = [['Código', 'Disciplina', 'Turma', 'Curso', 'Docentes', 'Alunos', 'Espaço', 'Horário', 'Código SIGAA']];
-        appState.dados.turmas.forEach((t) => linhas.push([t.codigo, t.disciplina, t.turma, t.curso, (t.professores || []).join(', '),
-            t.alunos, appState.dados.espacos.find((e) => e.id === t.sala)?.nome || '', rotuloHorario(t), t.horario || '']));
-        const csv = '\ufeff' + linhas.map((linha) => linha.map((valor) => {
-            let texto = String(valor);
-            if (/^[=+@-]/.test(texto)) texto = "'" + texto;
-            return '"' + texto.replace(/"/g, '""') + '"';
-        }).join(';')).join('\r\n');
-        const url = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));
-        const link = document.createElement('a');
+    function baixarArquivo(conteudo, tipoMime, nomeArquivo) {
+        const blob = conteudo instanceof Blob ? conteudo : new Blob([conteudo], { type: tipoMime });
+        const url = URL.createObjectURL(blob);
+        const link = document.createElement("a");
         link.href = url;
-        link.download = `satic-${appState.dados.semestre}.csv`;
+        link.download = nomeArquivo;
         link.click();
         setTimeout(() => URL.revokeObjectURL(url), 1000);
-        mostrarToast('Grade exportada em CSV.');
+    }
+
+    function exportarCSV() {
+        const csv = EXPORTERS.gerarCSVOPcupacaoSalas({
+            semestre: appState.dados.semestre,
+            turmas: appState.dados.turmas,
+            espacos: appState.dados.espacos,
+            dominio: window.SATIC_DATA.dominio(),
+        });
+        baixarArquivo(csv, "text/csv;charset=utf-8", `satic-ocupacao-salas-${appState.dados.semestre}.csv`);
+        mostrarToast("Ocupação de salas exportada em CSV.");
+    }
+
+    function exportarXLSX() {
+        const bytes = EXPORTERS.gerarXLSXPlanilhaSIAP({
+            semestre: appState.dados.semestre,
+            turmas: appState.dados.turmas,
+            espacos: appState.dados.espacos,
+            professores: appState.dados.professores,
+            dominio: window.SATIC_DATA.dominio(),
+        });
+        baixarArquivo(
+            bytes,
+            "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+            `satic-siap-${appState.dados.semestre}.xlsx`
+        );
+        mostrarToast("Planilha SIAP (XLSX) exportada com sucesso.");
     }
 
     function fecharDropdownEspacoDrawer() {
@@ -3447,12 +3467,14 @@
 
             const exportItem = e.target.closest("[data-export-type]");
             if (exportItem) {
-                const tipoExp = exportItem.getAttribute("data-export-type");
+                const tipoExp = exportItem.getAttribute("data-export-type") || "";
                 document.querySelectorAll(".dropdown-menu.is-open").forEach((m) => m.classList.remove("is-open"));
-                if (tipoExp.includes('CSV')) exportarCSV();
-                else if (tipoExp.includes('ICS')) exportarICS();
-                else if (tipoExp.includes('PDF') && !tipoExp.includes('professor')) imprimirGrade();
-                else mostrarToast(`Exportação ${tipoExp}: pendente / ainda não implementada nesta versão.`);
+                if (tipoExp === "Grade oficial (PDF)") imprimirGradeOficial();
+                else if (tipoExp === "Grade por professor (PDF)") imprimirGradePorProfessor();
+                else if (tipoExp === "Planilha SIAP (XLSX)") exportarXLSX();
+                else if (tipoExp === "Ocupação de salas (CSV)") exportarCSV();
+                else if (tipoExp === "Agenda (ICS)") exportarICS();
+                else mostrarToast(`Exportação ${tipoExp} não reconhecida.`);
                 return;
             }
 
@@ -3942,12 +3964,12 @@
     }
 
     function exportarICS() {
-        const { inicio, fim } = lerDatasSemestre();
-        if (!inicio || !fim || fim < inicio) {
-            mostrarToast("Defina o início e o fim das aulas em Configurações para exportar o ICS.");
-            navegarPara("tela-configuracoes");
-            return;
-        }
+        const salvas = lerDatasSemestre();
+        const datasValidas = Boolean(salvas.inicio && salvas.fim && salvas.fim >= salvas.inicio);
+        const padrao = EXPORTERS.datasPadraoSemestre(appState.dados.semestre);
+        const inicio = datasValidas ? salvas.inicio : padrao.inicio;
+        const fim = datasValidas ? salvas.fim : padrao.fim;
+
         const { conteudo, eventos } = HELPERS.gerarConteudoICS({
             semestre: appState.dados.semestre,
             inicio,
@@ -3956,23 +3978,51 @@
             espacos: appState.dados.espacos,
             dominio: window.SATIC_DATA.dominio(),
         });
-        const url = URL.createObjectURL(new Blob([conteudo], { type: "text/calendar;charset=utf-8" }));
-        const link = document.createElement("a");
-        link.href = url;
-        link.download = `satic-${appState.dados.semestre}.ics`;
-        link.click();
-        setTimeout(() => URL.revokeObjectURL(url), 1000);
-        mostrarToast(`Agenda exportada (${eventos} eventos semanais). Importe no Google Agenda.`);
+        baixarArquivo(conteudo, "text/calendar;charset=utf-8", `satic-${appState.dados.semestre}.ics`);
+        const sufixoPadrao = datasValidas ? "" : ` (usando período padrão ${inicio} a ${fim}; ajuste em Configurações se desejar)`;
+        mostrarToast(`Agenda exportada (${eventos} eventos semanais)${sufixoPadrao}.`);
     }
 
-    /** PDF pela impressão do navegador ("Salvar como PDF"): imprime a grade como está filtrada. */
-    function imprimirGrade() {
-        navegarPara("tela-matriz");
-        const tela = document.getElementById("tela-matriz");
-        tela.classList.add("print-target");
-        const limpar = () => { tela.classList.remove("print-target"); window.removeEventListener("afterprint", limpar); };
+    function imprimirDocumentoHtml(html, tituloDocumento) {
+        const printRoot = document.getElementById("satic-print-root");
+        if (!printRoot) return;
+        const tituloOriginal = document.title;
+        printRoot.innerHTML = html;
+        if (tituloDocumento) document.title = tituloDocumento;
+
+        const limpar = () => {
+            document.title = tituloOriginal;
+            printRoot.innerHTML = "";
+            window.removeEventListener("afterprint", limpar);
+        };
         window.addEventListener("afterprint", limpar);
-        setTimeout(() => window.print(), 50);
+        setTimeout(() => window.print(), 60);
+    }
+
+    /** PDF pela impressão do navegador ("Salvar como PDF"): Grade oficial por turno + quadro geral. */
+    function imprimirGradeOficial() {
+        const html = EXPORTERS.gerarHtmlGradeOficialPDF({
+            semestre: appState.dados.semestre,
+            publicada: appState.dados.publicada,
+            turmas: appState.dados.turmas,
+            espacos: appState.dados.espacos,
+            conflitos: obterConflitosConsolidados(appState.dados),
+            dominio: window.SATIC_DATA.dominio(),
+        });
+        imprimirDocumentoHtml(html, `SATIC - Grade Oficial ${appState.dados.semestre}`);
+    }
+
+    /** PDF pela impressão do navegador ("Salvar como PDF"): Resumo de carga + grade por professor. */
+    function imprimirGradePorProfessor() {
+        const html = EXPORTERS.gerarHtmlGradeProfessoresPDF({
+            semestre: appState.dados.semestre,
+            publicada: appState.dados.publicada,
+            turmas: appState.dados.turmas,
+            professores: appState.dados.professores,
+            espacos: appState.dados.espacos,
+            dominio: window.SATIC_DATA.dominio(),
+        });
+        imprimirDocumentoHtml(html, `SATIC - Grade por Professor ${appState.dados.semestre}`);
     }
 
     function configurarEventosIntegracao() {
@@ -3993,10 +4043,17 @@
         });
 
         const { inicio, fim } = lerDatasSemestre();
+        const datasPadrao = EXPORTERS.datasPadraoSemestre(appState.dados.semestre);
         const inpInicio = document.getElementById("cfg-inicio-semestre");
         const inpFim = document.getElementById("cfg-fim-semestre");
-        if (inpInicio) inpInicio.value = inicio;
-        if (inpFim) inpFim.value = fim;
+        if (inpInicio) {
+            inpInicio.placeholder = datasPadrao.inicio;
+            inpInicio.value = inicio || datasPadrao.inicio;
+        }
+        if (inpFim) {
+            inpFim.placeholder = datasPadrao.fim;
+            inpFim.value = fim || datasPadrao.fim;
+        }
         document.addEventListener("change", (e) => {
             const chave = e.target.id === "cfg-inicio-semestre" ? "satic.semestre.inicio" : e.target.id === "cfg-fim-semestre" ? "satic.semestre.fim" : null;
             if (!chave) return;

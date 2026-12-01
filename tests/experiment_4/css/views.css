@@ -2100,20 +2100,456 @@ body.is-resizing-drawer * {
     flex-shrink: 0;
 }
 
+.print-root {
+    display: none;
+}
+
 @media print {
-    html, body, .app-shell, .main-workspace, .view-screen.print-target, .matrix-workspace, .schedule-stage, .schedule-scroll {
-        height: auto !important;
-        max-height: none !important;
-        overflow: visible !important;
-        display: block !important;
+    @page {
+        size: A4 landscape;
+        margin: 10mm 11mm;
     }
-    .app-topbar, .grade-toolbar, .screen-toolbar, .unallocated-panel, .context-drawer, .draft-bar, .status-toast, .modal-backdrop, .api-status {
+
+    html,
+    body {
+        margin: 0 !important;
+        padding: 0 !important;
+        height: auto !important;
+        background: #ffffff !important;
+        color: #0f172a !important;
+        font-family: "DM Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif !important;
+        print-color-adjust: exact;
+        -webkit-print-color-adjust: exact;
+    }
+
+    .app-shell,
+    .modal-backdrop,
+    .status-toast,
+    .draft-bar,
+    .api-status {
         display: none !important;
     }
-    .view-screen { display: none !important; }
-    .view-screen.print-target { display: block !important; padding: 0 !important; }
-    .schedule-stage { border: none !important; }
-    .schedule-grid, .schedule-grid * { font-size: 8.5pt; }
-    .schedule-grid tr { break-inside: avoid; }
-    .event-block { break-inside: avoid; border: 1px solid #999; }
+
+    #satic-print-root.print-root {
+        display: block !important;
+        width: 100%;
+    }
+
+    .print-document {
+        width: 100%;
+        color: #0f172a;
+    }
+
+    .print-header {
+        display: flex;
+        justify-content: space-between;
+        align-items: flex-start;
+        gap: 16px;
+        padding-bottom: 10px;
+        margin-bottom: 10px;
+        border-bottom: 2px solid #1e3a5f;
+    }
+
+    .print-inst-line {
+        font-size: 8.5pt;
+        font-weight: 600;
+        text-transform: uppercase;
+        letter-spacing: 0.05em;
+        color: #1e3a5f;
+        margin-bottom: 2px;
+    }
+
+    .print-doc-title {
+        font-family: "Plus Jakarta Sans", "DM Sans", sans-serif;
+        font-size: 15pt;
+        font-weight: 700;
+        color: #0f172a;
+        margin: 0 0 2px 0;
+        line-height: 1.15;
+    }
+
+    .print-doc-sub {
+        font-size: 9pt;
+        color: #475569;
+    }
+
+    .print-header-meta {
+        text-align: right;
+        font-size: 8.5pt;
+        color: #334155;
+        line-height: 1.4;
+        flex-shrink: 0;
+    }
+
+    .print-status-pill {
+        display: inline-block;
+        padding: 2px 8px;
+        border-radius: 999px;
+        font-size: 7.5pt;
+        font-weight: 600;
+        margin-bottom: 4px;
+        border: 1px solid #cbd5e1;
+        background: #f1f5f9;
+        color: #334155;
+    }
+
+    .print-status-pill.is-published {
+        background: #dcfce7;
+        border-color: #86efac;
+        color: #166534;
+    }
+
+    .print-status-pill.is-draft {
+        background: #fef3c7;
+        border-color: #fcd34d;
+        color: #92400e;
+    }
+
+    .print-kpi-bar {
+        display: grid;
+        grid-template-columns: repeat(5, minmax(0, 1fr));
+        gap: 8px;
+        margin-bottom: 8px;
+    }
+
+    .print-kpi-item {
+        background: #f8fafc;
+        border: 1px solid #cbd5e1;
+        border-radius: 6px;
+        padding: 6px 10px;
+        display: flex;
+        flex-direction: column;
+        gap: 2px;
+    }
+
+    .print-kpi-label {
+        font-size: 7.5pt;
+        color: #475569;
+        text-transform: uppercase;
+        letter-spacing: 0.03em;
+    }
+
+    .print-kpi-value {
+        font-family: "IBM Plex Mono", monospace;
+        font-size: 11pt;
+        font-weight: 600;
+        color: #0f172a;
+    }
+
+    .print-legend {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 14px;
+        font-size: 8pt;
+        color: #334155;
+        margin-bottom: 10px;
+        padding: 5px 10px;
+        background: #f8fafc;
+        border: 1px solid #e2e8f0;
+        border-radius: 6px;
+    }
+
+    .print-legend-label {
+        font-weight: 600;
+        color: #0f172a;
+    }
+
+    .print-legend-item {
+        display: inline-flex;
+        align-items: center;
+        gap: 5px;
+    }
+
+    .print-legend-swatch {
+        display: inline-block;
+        width: 10px;
+        height: 10px;
+        border-radius: 2px;
+        background: #e2e8f0;
+        border-left: 3px solid #475569;
+    }
+
+    .print-legend-swatch.print-course-cc { border-left-color: #2563eb; background: #eff6ff; }
+    .print-legend-swatch.print-course-ec { border-left-color: #0d9488; background: #f0fdfa; }
+    .print-legend-swatch.print-course-ia { border-left-color: #7c3aed; background: #f5f3ff; }
+    .print-legend-swatch.print-course-mix { border-left-color: #475569; background: #f8fafc; }
+
+    .print-page-break {
+        break-before: page;
+        page-break-before: always;
+    }
+
+    .print-shift-section,
+    .print-summary-section,
+    .print-prof-sheet {
+        margin-top: 8px;
+    }
+
+    .print-shift-title-row {
+        display: flex;
+        justify-content: space-between;
+        align-items: baseline;
+        margin-bottom: 6px;
+    }
+
+    .print-section-title {
+        font-size: 11pt;
+        font-weight: 700;
+        color: #1e3a5f;
+        margin: 0;
+    }
+
+    .print-subsection-title {
+        font-size: 10pt;
+        font-weight: 700;
+        color: #334155;
+        margin: 12px 0 6px 0;
+    }
+
+    .print-shift-meta {
+        font-size: 8pt;
+        color: #64748b;
+        font-family: "IBM Plex Mono", monospace;
+    }
+
+    .print-grid-table {
+        width: 100%;
+        border-collapse: collapse;
+        table-layout: fixed;
+        margin-bottom: 10px;
+        font-size: 7.5pt;
+    }
+
+    .print-grid-table thead {
+        display: table-header-group;
+    }
+
+    .print-grid-table tr {
+        break-inside: avoid;
+        page-break-inside: avoid;
+    }
+
+    .print-grid-table th,
+    .print-grid-table td {
+        border: 1px solid #cbd5e1;
+        padding: 3px 4px;
+        vertical-align: top;
+        text-align: left;
+    }
+
+    .print-grid-table thead th {
+        background: #1e3a5f;
+        color: #ffffff;
+        font-weight: 600;
+        font-size: 7.8pt;
+        padding: 5px 6px;
+        text-align: center;
+    }
+
+    .print-grid-table thead th.print-time-col {
+        text-align: left;
+        width: 72px;
+    }
+
+    .print-time-col {
+        width: 72px;
+        background: #f8fafc;
+        vertical-align: middle !important;
+    }
+
+    .print-slot-id {
+        display: block;
+        font-family: "IBM Plex Mono", monospace;
+        font-weight: 700;
+        font-size: 8pt;
+        color: #0f172a;
+    }
+
+    .print-slot-hours {
+        display: block;
+        font-family: "IBM Plex Mono", monospace;
+        font-size: 6.8pt;
+        color: #64748b;
+        margin-top: 1px;
+    }
+
+    .print-grid-cell {
+        background: #ffffff;
+    }
+
+    .print-empty-cell {
+        background: #fcfdff;
+    }
+
+    .print-unavail-cell {
+        background: #fef2f2;
+        text-align: center !important;
+        vertical-align: middle !important;
+    }
+
+    .print-unavail-tag {
+        font-size: 6.8pt;
+        font-weight: 600;
+        color: #b91c1c;
+    }
+
+    .print-pref-cell {
+        background: #f0fdf4;
+        text-align: center !important;
+        vertical-align: middle !important;
+    }
+
+    .print-pref-tag {
+        font-size: 6.8pt;
+        font-weight: 600;
+        color: #15803d;
+    }
+
+    .print-class-chip {
+        border: 1px solid #cbd5e1;
+        border-left-width: 3px;
+        border-radius: 3px;
+        padding: 2.5px 4px;
+        margin-bottom: 2.5px;
+        background: #f8fafc;
+        break-inside: avoid;
+        page-break-inside: avoid;
+    }
+
+    .print-class-chip:last-child {
+        margin-bottom: 0;
+    }
+
+    .print-class-chip.print-course-cc {
+        border-left-color: #2563eb;
+        background: #eff6ff;
+    }
+
+    .print-class-chip.print-course-ec {
+        border-left-color: #0d9488;
+        background: #f0fdfa;
+    }
+
+    .print-class-chip.print-course-ia {
+        border-left-color: #7c3aed;
+        background: #f5f3ff;
+    }
+
+    .print-class-chip.print-course-mix {
+        border-left-color: #475569;
+        background: #f8fafc;
+    }
+
+    .print-chip-top {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        gap: 4px;
+        font-size: 6.8pt;
+        line-height: 1.2;
+    }
+
+    .print-chip-code {
+        font-family: "IBM Plex Mono", monospace;
+        font-weight: 700;
+        color: #0f172a;
+    }
+
+    .print-chip-course {
+        color: #475569;
+        font-weight: 600;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+    }
+
+    .print-chip-title {
+        font-weight: 600;
+        font-size: 7.2pt;
+        color: #0f172a;
+        line-height: 1.2;
+        margin-top: 1px;
+    }
+
+    .print-chip-meta {
+        font-size: 6.7pt;
+        color: #334155;
+        line-height: 1.2;
+        margin-top: 1px;
+    }
+
+    .print-summary-table {
+        width: 100%;
+        border-collapse: collapse;
+        font-size: 7.8pt;
+        margin-bottom: 10px;
+    }
+
+    .print-summary-table thead {
+        display: table-header-group;
+    }
+
+    .print-summary-table tr {
+        break-inside: avoid;
+        page-break-inside: avoid;
+    }
+
+    .print-summary-table th,
+    .print-summary-table td {
+        border: 1px solid #cbd5e1;
+        padding: 4px 6px;
+        text-align: left;
+        vertical-align: top;
+    }
+
+    .print-summary-table thead th {
+        background: #1e3a5f;
+        color: #ffffff;
+        font-weight: 600;
+    }
+
+    .print-summary-table tbody tr:nth-child(even) {
+        background: #f8fafc;
+    }
+
+    .print-num-col {
+        text-align: right !important;
+        white-space: nowrap;
+    }
+
+    .print-empty-row {
+        text-align: center !important;
+        color: #64748b;
+        padding: 10px !important;
+    }
+
+    .print-prof-header {
+        display: flex;
+        justify-content: space-between;
+        align-items: flex-end;
+        gap: 16px;
+        padding: 8px 12px;
+        background: #f8fafc;
+        border: 1px solid #cbd5e1;
+        border-left: 4px solid #1e3a5f;
+        border-radius: 6px;
+        margin-bottom: 8px;
+    }
+
+    .print-prof-name {
+        font-family: "Plus Jakarta Sans", "DM Sans", sans-serif;
+        font-size: 13pt;
+        font-weight: 700;
+        color: #0f172a;
+        margin: 0;
+    }
+
+    .print-prof-stats {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 12px;
+        font-size: 8.2pt;
+        color: #334155;
+    }
 }
