@@ -12,6 +12,8 @@
     --bg-card: #FAF9F6;
     --bg-hover: #EFECE6;
     --bg-active: #E6E2D9;
+    --bg-zebra-cell: #ECEAE3;
+    --bg-zebra-header: #E3DFD5;
     --border-default: #E2DFD7;
     --border-subtle: #EAE7DF;
     --border-strong: #CBC6BA;
@@ -41,6 +43,19 @@
     --valid-fg: #1B5E3F;
     --valid-bg: #EDF7F1;
     --valid-border: #BFE2CE;
+
+    /* Identificação cromática por Curso (CC, EC, IA) */
+    --course-cc-fg: #1B2A6B;
+    --course-cc-bg: #E8ECF8;
+    --course-cc-border: #C5D0F0;
+
+    --course-ec-fg: #0D5C56;
+    --course-ec-bg: #E3F4F2;
+    --course-ec-border: #B0DFD9;
+
+    --course-ia-fg: #5E2B77;
+    --course-ia-bg: #F3EAF8;
+    --course-ia-border: #D8BEE6;
 
     /* Aliases de compatibilidade para telas legadas */
     --bg-app: var(--bg-canvas);

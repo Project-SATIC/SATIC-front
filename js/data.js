@@ -282,7 +282,7 @@ function montarEstado({ semestre, salas, turmas, professores, alocacoes, publica
             disciplina: nomeProprio(t.disciplina.nome),
             turma: t.codigoTurma,
             curso: t.cursosOfertados,
-            periodo: "—",
+            periodo: t.periodo || "Eletiva",
             professores: ids,
             professor: ids[0] || "",
             alunos: t.matriculados > 0 ? t.matriculados : t.vagas,
@@ -606,7 +606,7 @@ function definirHorario(turma, horario) {
 }
 
 /** Registra (ou desfaz) a mudança da turma no rascunho, comparando com o que está salvo. */
-function registrarRascunho(state, turma) {
+function registrarRascunho(state, turma, status) {
     const orig = state.original ? state.original[turma.id] : null;
     delete state.recusas[turma.id];
     if (orig && orig.sala === turma.sala && orig.horario === turma.horario) {
@@ -617,17 +617,17 @@ function registrarRascunho(state, turma) {
         const esp = state.espacos.find((e) => e.id === turma.sala);
         const salaId = esp && esp.apiId != null ? Number(esp.apiId) : null;
         state.rascunho[turma.id] = salaId != null
-            ? { turmaId: turma.apiId, salaId, horario: turma.horario }
-            : { turmaId: turma.apiId, salaId: null, salaLocalId: turma.sala, horario: turma.horario };
+            ? { turmaId: turma.apiId, salaId, horario: turma.horario, ...(status ? { status } : {}) }
+            : { turmaId: turma.apiId, salaId: null, salaLocalId: turma.sala, horario: turma.horario, ...(status ? { status } : {}) };
     } else {
         state.rascunho[turma.id] = { turmaId: turma.apiId, acao: "remover" };
     }
 }
 
-function moverTurma(state, turma, { sala, horario }) {
+function moverTurma(state, turma, { sala, horario, status }) {
     if (horario !== undefined) definirHorario(turma, horario);
     if (sala !== undefined) turma.sala = sala;
-    registrarRascunho(state, turma);
+    registrarRascunho(state, turma, status);
 }
 
 function contarRascunho(state) {
@@ -678,6 +678,8 @@ function preservarLocais(antigo, novo) {
         if (a && a._editadaLocal) {
             Object.assign(t, {
                 disciplina: a.disciplina,
+                curso: a.curso,
+                periodo: a.periodo,
                 professor: a.professor,
                 professores: a.professores,
                 alunos: a.alunos,
@@ -784,14 +786,42 @@ async function salvarConfigMotorTurma(state, turmaId, permitirMudarFormato) {
     return corpo;
 }
 
+async function criarProfessor(state, { siape, nome, regime, cargaMax }) {
+    const payload = {
+        matriculaSiape: String(siape).trim(),
+        nome: String(nome).trim().toUpperCase(),
+        ...(regime ? { regime } : {}),
+        ...(cargaMax != null && Number.isInteger(Number(cargaMax)) ? { cargaMax: Number(cargaMax) } : {}),
+    };
+    const { corpo } = await requisitar("POST", "/api/professores", payload);
+    let idCurto = nomeCurto(corpo.nome);
+    if (state.professores.some((p) => p.id === idCurto)) {
+        idCurto = `${idCurto} (${corpo.matriculaSiape})`;
+    }
+    const novo = {
+        id: idCurto,
+        nome: nomeProprio(corpo.nome),
+        curto: idCurto,
+        siape: corpo.matriculaSiape,
+        regime: corpo.regime || regime || "DE",
+        cargaMax: corpo.cargaMax ?? (cargaMax != null ? Number(cargaMax) : 16),
+        disponibilidade: {},
+    };
+    state.professores.push(novo);
+    return novo;
+}
+
 async function atualizarProfessor(siape, { nome, regime, cargaMax }) {
     const payload = {
-        ...(nome !== undefined ? { nome } : {}),
+        ...(nome !== undefined ? { nome: String(nome).trim().toUpperCase() } : {}),
         ...(regime !== undefined ? { regime } : {}),
-        ...(cargaMax !== undefined ? { cargaMax } : {}),
+        ...(cargaMax !== undefined ? { cargaMax: Number(cargaMax) } : {}),
     };
     const { corpo } = await requisitar("PUT", `/api/professores/${encodeURIComponent(siape)}`, payload);
-    return corpo;
+    return {
+        ...corpo,
+        nomeFormatado: corpo?.nome ? nomeProprio(corpo.nome) : undefined,
+    };
 }
 
 async function publicarGrade(state) {
@@ -807,7 +837,87 @@ async function publicarGrade(state) {
     return corpo;
 }
 
-async function atualizarTurma(state, turma, { disciplina, professoresIds, alunos, exigeLaboratorio }) {
+async function criarTurma(state, { codigo, disciplina, codigoTurma, curso, periodo, professoresIds, alunos, exigeLaboratorio, horario, permitirMudarFormato }) {
+    const codDisc = String(codigo).trim().toUpperCase();
+    const nomeDisc = String(disciplina).trim();
+    const cargaHoraria = 60;
+    try {
+        await requisitar("POST", "/api/disciplinas", {
+            codigo: codDisc,
+            nome: nomeDisc,
+            cargaHoraria,
+            exigeLaboratorio: Boolean(exigeLaboratorio),
+        });
+    } catch (err) {
+        if (err?.status === 409) {
+            await requisitar("PUT", `/api/disciplinas/${encodeURIComponent(codDisc)}`, {
+                nome: nomeDisc,
+                exigeLaboratorio: Boolean(exigeLaboratorio),
+            });
+        } else {
+            throw err;
+        }
+    }
+
+    const siapes = (professoresIds || [])
+        .map((id) => state.professores.find((p) => p.id === id)?.siape)
+        .filter(Boolean)
+        .map((matriculaSiape) => ({ matriculaSiape, cargaHoraria }));
+
+    const { corpo } = await requisitar("POST", "/api/turmas", {
+        disciplinaCodigo: codDisc,
+        codigoTurma: String(codigoTurma || "01").trim(),
+        semestre: state.semestre || SEMESTRE_PADRAO,
+        cursosOfertados: String(curso || "CC").trim(),
+        periodo: String(periodo || "Eletiva").trim(),
+        vagas: Number(alunos),
+        matriculados: Number(alunos),
+        requerAlocacaoIc: true,
+        horarioSigaa: String(horario || "").trim(),
+        permitirMudarFormato: Boolean(permitirMudarFormato),
+        professores: siapes,
+    });
+
+    const nova = {
+        id: String(corpo.id),
+        apiId: corpo.id,
+        codigo: corpo.disciplina.codigo,
+        disciplina: nomeProprio(corpo.disciplina.nome),
+        turma: corpo.codigoTurma,
+        curso: corpo.cursosOfertados,
+        periodo: corpo.periodo || periodo || "Eletiva",
+        professores: professoresIds || [],
+        professor: (professoresIds && professoresIds[0]) || "",
+        alunos: corpo.matriculados > 0 ? corpo.matriculados : corpo.vagas,
+        vagas: corpo.vagas,
+        ambienteExigido: corpo.disciplina.exigeLaboratorio ? "Laboratório" : "Sala",
+        exigeLaboratorio: Boolean(corpo.disciplina.exigeLaboratorio),
+        cargaHoraria: corpo.disciplina.cargaHoraria,
+        requerAlocacaoIc: corpo.requerAlocacaoIc,
+        aulasSemanais: corpo.aulasSemanais || null,
+        permitirMudarFormato: Boolean(corpo.permitirMudarFormato),
+        horarioPreGrade: corpo.horarioSigaa,
+        horario: corpo.horarioSigaa,
+        sala: null,
+        status: null,
+    };
+    recalcularAulas(nova);
+    state.turmas.push(nova);
+    if (state.original) state.original[nova.id] = { sala: null, horario: nova.horario };
+    return nova;
+}
+
+async function removerTurma(state, turma) {
+    if (turma.apiId != null) {
+        await requisitar("DELETE", `/api/turmas/${encodeURIComponent(turma.apiId)}`);
+    }
+    const idx = state.turmas.findIndex((t) => t.id === turma.id);
+    if (idx !== -1) state.turmas.splice(idx, 1);
+    if (state.rascunho) delete state.rascunho[turma.id];
+    if (state.original) delete state.original[turma.id];
+}
+
+async function atualizarTurma(state, turma, { disciplina, professoresIds, alunos, exigeLaboratorio, curso, periodo, horario }) {
     const siapes = (professoresIds || [])
         .map((id) => state.professores.find((p) => p.id === id)?.siape)
         .filter(Boolean);
@@ -816,6 +926,9 @@ async function atualizarTurma(state, turma, { disciplina, professoresIds, alunos
         matriculados: alunos,
         vagas: Math.max(turma.vagas || 0, alunos),
         professores: siapes,
+        ...(curso ? { cursosOfertados: curso } : {}),
+        ...(periodo ? { periodo } : {}),
+        ...(horario !== undefined ? { horarioSigaa: horario } : {}),
     });
 
     const mudouDisciplina = disciplina !== turma.disciplina || exigeLaboratorio !== turma.exigeLaboratorio;
@@ -848,10 +961,16 @@ async function buscarSugestoes(state, opcoes = {}) {
     return corpo;
 }
 
-function aplicarMudancas(state, mudancas) {
+function aplicarMudancas(state, mudancas, opcoes = {}) {
     for (const m of mudancas) {
         const t = state.turmas.find((x) => x.apiId === m.turmaId);
-        if (t) moverTurma(state, t, { sala: String(m.para.salaId), horario: m.para.horario });
+        if (t) {
+            moverTurma(state, t, {
+                sala: String(m.para.salaId),
+                horario: m.para.horario,
+                ...(opcoes.status ? { status: opcoes.status } : {})
+            });
+        }
     }
 }
 
@@ -975,7 +1094,10 @@ window.SATIC_DATA = {
     atualizarEspaco,
     salvarDisponibilidadeDocente,
     salvarIndisponibilidadeDocente,
+    criarProfessor,
     atualizarProfessor,
+    criarTurma,
+    removerTurma,
     atualizarTurma,
     salvarConfigMotorTurma,
     publicarGrade,
