@@ -8,7 +8,7 @@ const path = require('node:path');
 const vm = require('node:vm');
 const { pathToFileURL } = require('node:url');
 
-const BACK_TS = process.env.SATIC_BACK_TS || path.resolve(__dirname, '../../../../SATIC-back/ts');
+const BACK_TS = process.env.SATIC_BACK_TS || path.resolve(__dirname, '../../SATIC-back/ts');
 const temBack = fs.existsSync(path.join(BACK_TS, 'src/shared/grade.ts'));
 const opts = { skip: !temBack && 'SATIC-back não encontrado ao lado (defina SATIC_BACK_TS)' };
 
