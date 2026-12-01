@@ -30,17 +30,18 @@ Se a API ou o banco estiverem fora do ar, a tela mostra **"Servidor indisponíve
 ## Testar
 
 ```powershell
-node --test tests/data.test.cjs tests/app-helpers.test.cjs
+node --experimental-strip-types --test tests/data.test.cjs tests/app-helpers.test.cjs tests/exporters.test.cjs
 ```
 
-Os testes carregam `js/data.js` e `js/helpers.js` como o navegador faria e usam os módulos de regra **direto do repositório SATIC-back** (o Node 22.18+ roda `.ts`). Por padrão o caminho é `../../../../SATIC-back/ts`, com os dois repositórios lado a lado; para outro lugar, use `SATIC_BACK_TS`. Os dados são a oferta real 2026.2 alocada pelo motor. São **22 testes** (17 em `data.test.cjs` e 5 em `app-helpers.test.cjs`):
+Os testes carregam `js/data.js`, `js/helpers.js` e `js/exporters.js` como o navegador faria e usam os módulos de regra **direto do repositório SATIC-back** (o Node 22.18+ roda `.ts`). Por padrão o caminho é `../../../../SATIC-back/ts`, com os dois repositórios lado a lado; para outro lugar, use `SATIC_BACK_TS`. Os dados são a oferta real 2026.2 alocada pelo motor. São **27 testes** (`17` em `data.test.cjs`, `5` em `app-helpers.test.cjs` e `5` em `exporters.test.cjs`):
 - grade em aulas de 50 min;
 - adaptação das 88 turmas sem conflito;
 - mover um bloco e bloqueios (dia repetido, turno, espaço, dia de origem inválido);
 - RN-01 provocada, invalidação de cache em edição e consolidação de conflitos com `DEFINITIVA`;
 - rascunho, sala mantida/sugerida (e paridade de ordenação com o back-end), espaços locais e proteção de `EXTERNA_FIXA`;
 - validação de origem em `?api=` (local e intranet IC), tolerância a horário ilegível e servidor estático `serve.cjs`;
-- carga docente, helpers de UI (escapes XSS, busca por SIAPE `IC-`, categoria `Turno`) e geração de `.ics` (RFC 5545).
+- carga docente, helpers de UI (escapes XSS, busca por SIAPE `IC-`, categoria `Turno`) e geração de `.ics` (RFC 5545);
+- exportadores puros sem dependências externas (`PDF` oficial, `PDF` por professor, `CSV` de ocupação de salas e planilha `XLSX` SIAP em ZIP/OOXML puro).
 
 ## Como a grade funciona agora
 
@@ -62,10 +63,11 @@ Os testes carregam `js/data.js` e `js/helpers.js` como o navegador faria e usam 
   - "Aplicar alternativa" coloca a sugestão no rascunho.
 - **Gerar grade** consolida: o servidor verifica os conflitos, o motor propõe um plano, e "Colocar no rascunho" aplica o plano para revisão.
 - **Exportar:**
-  - **CSV** com os dados reais;
-  - **ICS** com eventos semanais (`VTIMEZONE` `America/Maceio`, `UNTIL` em UTC) até o fim das aulas (defina início e fim em Configurações);
-  - **PDF da grade oficial** pela impressão do navegador ("Salvar como PDF");
-  - **Planilha SIAP (XLSX)** e **Grade por professor (PDF)** continuam pendentes / fora do escopo atual (a UI sinaliza como não implementadas).
+  - **Grade oficial (PDF)** pela impressão do navegador (`#satic-print-root` com layout institucional A4 paisagem, KPIs, matrizes por turno e quadro geral);
+  - **Grade por professor (PDF)** com resumo geral de carga docente e fichas individuais por docente (incluindo indisponibilidades/preferências);
+  - **Planilha SIAP (XLSX)** gerada em ZIP/OOXML puro no navegador com 3 abas (*Oferta SIAP*, *Ocupacao Salas* e *Carga Docente*);
+  - **Ocupação de salas (CSV)** com delimitador `;`, UTF-8 BOM, taxa de ocupação semanal e sanitização contra formula injection;
+  - **Agenda (ICS)** com eventos semanais (`VTIMEZONE` `America/Maceio`, `UNTIL` em UTC) até o fim das aulas (com datas padrão automáticas do semestre, ajustáveis em Configurações).
 - **Cursos e Períodos Curriculares:** CC e EC (manhã e tarde, `1º` ao `10º` período + `Eletiva`) e IA (noite). Turmas conjuntas (`CC, EC`) suportam períodos distintos por curso conforme os 3 PPCs oficiais do IC/UFAL (ex.: `2º CC / 1º EC` ou `Eletiva CC / 3º EC`) e aparecem nos respectivos filtros de curso e período.
 
 ## Persistência no PostgreSQL via API REST
@@ -79,9 +81,7 @@ Todas as operações de gestão do SATIC são persistidas no PostgreSQL pelo `SA
 
 ## Módulos e funcionalidades pendentes
 
-Além do que fica apenas na sessão acima (sem persistência no banco), os seguintes módulos estão **pendentes / fora do escopo atual** (consolidado também em `SATIC-back/docs/modelo-aulas-e-motor-de-sugestoes.md` seção 7):
-- **Exportação "Grade por professor (PDF)"**: não é requisito funcional no momento; marcada como pendente na UI e na documentação.
-- **Exportação "Planilha SIAP (XLSX)"**: pendente / não implementada.
+Além do exposto acima, o único ponto estrutural ainda pendente para publicação externa (consolidado também em `SATIC-back/docs/modelo-aulas-e-motor-de-sugestoes.md` seção 7) é:
 - **Autenticação/controle de acesso**: o sistema é previsto para uso local ou em servidor restrito da intranet do IC/UFAL (não público na internet); ao publicar na rede do IC, configurar `CORS_ORIGIN`, `NODE_ENV=production` e restrição de rede/proxy conforme necessidade.
 
 ## Verificado no navegador (19/11/2026)

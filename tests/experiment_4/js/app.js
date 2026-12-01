@@ -83,6 +83,7 @@
     let geracaoSeq = 0;
     let confirmandoRascunho = false;
     let consultandoMotor = false;
+    let ultimoDragEndTs = 0;
 
     const PERIODO_PPC_PADRAO = {
         COMP359: { CC: "1º", EC: "1º", IA: "1º" },
@@ -2843,10 +2844,12 @@
                 if (estavaEmMovimento) {
                     appState.matriz.turmaEmMovimentoId = null;
                     appState.matriz.turmaSelecionadaId = null;
+                    appState.matriz.diaSelecionado = null;
                     appState.dados.movimento = null;
                 } else {
                     appState.matriz.turmaEmMovimentoId = id;
-                    appState.matriz.turmaSelecionadaId = id;
+                    appState.matriz.turmaSelecionadaId = null;
+                    appState.matriz.diaSelecionado = null;
                     appState.dados.movimento = { turmaId: id, diaOrigem: null };
                 }
                 renderizarMatriz();
@@ -2863,6 +2866,7 @@
 
             const eventBlock = e.target.closest("[data-event-turma]");
             if (eventBlock) {
+                if (Date.now() - ultimoDragEndTs < 150) return;
                 const id = eventBlock.getAttribute("data-event-turma");
                 const clicouNoNome = Boolean(e.target.closest("[data-open-card-drawer]"));
                 appState.matriz.turmaEmMovimentoId = null;
@@ -3502,14 +3506,18 @@
                 const id = unalloc.getAttribute("data-unallocated-id");
                 appState.dados.movimento = { turmaId: id, diaOrigem: null };
                 appState.matriz.turmaEmMovimentoId = id;
-                appState.matriz.turmaSelecionadaId = id;
+                appState.matriz.turmaSelecionadaId = null;
+                appState.matriz.diaSelecionado = null;
+                appState.matriz.modoEdicaoDrawer = false;
                 e.dataTransfer.setData("text/plain", id);
                 atualizarDestinosMovimento();
             } else if (block) {
                 const id = block.getAttribute("data-event-turma");
                 appState.dados.movimento = { turmaId: id, diaOrigem: block.getAttribute("data-event-dia") || null };
                 appState.matriz.turmaEmMovimentoId = id;
-                appState.matriz.turmaSelecionadaId = id;
+                appState.matriz.turmaSelecionadaId = null;
+                appState.matriz.diaSelecionado = null;
+                appState.matriz.modoEdicaoDrawer = false;
                 e.dataTransfer.setData("text/plain", id);
                 atualizarDestinosMovimento();
             }
@@ -3531,6 +3539,7 @@
         });
 
         document.addEventListener("dragend", () => {
+            ultimoDragEndTs = Date.now();
             document.querySelectorAll("td.is-drag-over").forEach((c) => c.classList.remove("is-drag-over"));
             if (appState.matriz.turmaEmMovimentoId) {
                 cancelarMovimentoMatriz();
@@ -3727,6 +3736,9 @@
         if (!viabilidade.valido) {
             mostrarToast(`Slot indisponível: ${viabilidade.motivo}`);
             appState.matriz.turmaEmMovimentoId = null;
+            appState.matriz.turmaSelecionadaId = null;
+            appState.matriz.diaSelecionado = null;
+            appState.matriz.modoEdicaoDrawer = false;
             appState.dados.movimento = null;
             renderizarMatriz();
             return;
@@ -3736,7 +3748,9 @@
         appState.dados.movimento = null;
 
         appState.matriz.turmaEmMovimentoId = null;
-        appState.matriz.turmaSelecionadaId = turma.id;
+        appState.matriz.turmaSelecionadaId = null;
+        appState.matriz.diaSelecionado = null;
+        appState.matriz.modoEdicaoDrawer = false;
         renderizarTudo();
         mostrarToast(`${turma.codigo}: ${rotuloHorario(turma)} · ${nomeEspaco(viabilidade.salaSugerida)}${viabilidade.origemSala === "sugerida" ? " (sala sugerida)" : ""} — no rascunho.`);
     }
